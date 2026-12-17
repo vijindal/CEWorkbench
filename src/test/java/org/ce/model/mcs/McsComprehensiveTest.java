@@ -276,5 +276,34 @@ class McsComprehensiveTest {
             for (int c = 0; c < vFull.length; c++) uRec += basis.T[l][c] * vFull[c];
             assertEquals(uMix[l], uRec, 1e-9, "T * vFull mismatch at CF[" + l + "]");
         }
+        // 3. Pure C and Pure D: all non-point CVCFs must be 0.0
+        for (int elem = 0; elem < K; elem++) {
+            int[] pure = new int[geo.nSites()];
+            java.util.Arrays.fill(pure, elem);
+            double[] uPure = Embeddings.measureFullCVsFromConfig(
+                    new LatticeConfig(pure, K), geo.cfEmbeddings(), geo.pointCfEmbeddings(),
+                    geo.getFlatBasisMatrix(), geo.getNcf(), K);
+            double[] vPure = basis.toTargetCfs(uPure);
+            for (int i = 0; i < vPure.length; i++) {
+                assertEquals(0.0, vPure[i], 1e-9,
+                        "Pure elem=" + elem + " CVCF[" + i + "] (" + basis.cfNames().get(i) + ")");
+            }
+        }
+        // 4. Pure A-C B2: v4AC must be 0.5, v21AC must be 0.5, v22AC must be 0.0
+        int[] b2ac = new int[geo.nSites()];
+        for (int i = 0; i < b2ac.length; i++) b2ac[i] = (i % 2 == 0) ? 0 : 2;
+        double[] uB2ac = Embeddings.measureFullCVsFromConfig(
+                new LatticeConfig(b2ac, K), geo.cfEmbeddings(), geo.pointCfEmbeddings(),
+                geo.getFlatBasisMatrix(), geo.getNcf(), K);
+        double[] vB2ac = basis.toTargetCfs(uB2ac);
+        assertEquals(0.5, vB2ac[basis.indexOfCf("v4AC")], 1e-9, "v4AC on Pure A-C B2");
+        assertEquals(0.5, vB2ac[basis.indexOfCf("v21AC")], 1e-9, "v21AC on Pure A-C B2");
+        assertEquals(0.0, vB2ac[basis.indexOfCf("v22AC")], 1e-9, "v22AC on Pure A-C B2");
+        assertEquals(0.0, vB2ac[basis.indexOfCf("v4BC")], 1e-9, "v4BC on Pure A-C B2");
+
+        // 5. Check v21* and v22* on mixed vs PairSroExtractor
+        var obs = PairSroExtractor.INSTANCE.extract(geo, null, new LatticeConfig(mixed, K));
+        assertEquals(obs.pairSro().get("1NN").get(0).probability, vMix[basis.indexOfCf("v21AB")], 1e-9, "v21AB vs 1NN SRO");
+        assertEquals(obs.pairSro().get("2NN").get(0).probability, vMix[basis.indexOfCf("v22AB")], 1e-9, "v22AB vs 2NN SRO");
     }
 }
