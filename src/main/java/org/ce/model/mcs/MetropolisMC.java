@@ -2,7 +2,7 @@ package org.ce.model.mcs;
 
 import org.ce.debug.MCSDebug;
 import org.ce.model.cluster.Cluster;
-import org.ce.model.cvm.CvCfBasis;
+import org.ce.model.cluster.ClusterBasisTransform;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -49,7 +49,7 @@ public class MetropolisMC {
     private final int                   ncf;          // number of non-point CFs
     private final double[]              eciCvcf;      // effective cluster interactions (CVCF basis)
     private final double[]              eciOrth;      // pre-computed: eciOrth[m] = Σ_l eci[l] × Tinv[l][m]
-    private final CvCfBasis             basis;        // CVCF basis transform (Tinv)
+    private final ClusterBasisTransform             basis;        // CVCF basis transform (Tinv)
     private final int                   numComp;      // number of species (K)
     private final double                T;            // temperature [K]
     private final double                R;            // gas constant (units of ECI)
@@ -70,7 +70,7 @@ public class MetropolisMC {
                         int ncf,
                         double[] eciCvcf,
                         double[] eciOrth,
-                        CvCfBasis basis,
+                        ClusterBasisTransform basis,
                         int numComp,
                         double T, int nEquil, int nAvg, double R, Random rng,
                         LatticeDecomposer.DecomposedLattice decomposedLattice) {
@@ -261,7 +261,7 @@ public class MetropolisMC {
         private final int            ncf;
         private final double[]       eciCvcf;
         private final double[]       eciOrth;      // pre-computed for Tinv bypass
-        private final CvCfBasis      basis;
+        private final ClusterBasisTransform      basis;
         private final double         beta;    // 1 / (R·T)
         private final int            numComp;
         private final Random         rng;
@@ -291,7 +291,7 @@ public class MetropolisMC {
 
         ExchangeStep(List<List<Embeddings.Embedding>> cfEmbeddings,
                      double[] flatBasisMatrix, Embeddings.CsrSiteToCfIndex siteToCfIndex,
-                     int ncf, double[] eciCvcf, double[] eciOrth, CvCfBasis basis,
+                     int ncf, double[] eciCvcf, double[] eciOrth, ClusterBasisTransform basis,
                      int numComp, double T, double R, Random rng,
                      LatticeDecomposer.DecomposedLattice decomposedLattice) {
             if (T <= 0) throw new IllegalArgumentException("T must be > 0");
@@ -388,7 +388,7 @@ public class MetropolisMC {
                 int j = blockSpeciesSites[bIdx][c2][localRng.nextInt(blockSpeciesSizes[bIdx][c2])];
 
                 Embeddings.DeltaScratch s = perThreadScratch.get();
-                double dE = Embeddings.deltaEExchangeCvcf(
+                double dE = Embeddings.deltaEExchangeCvcfV2(
                         i, j, config, flatEmbData, flatBasisMatrix, siteToCfIndex,
                         ncf, eciCvcf, basis, s, maxEmbPerCol, eciOrth, numComp);
 
@@ -426,7 +426,7 @@ public class MetropolisMC {
             int i = blockSpeciesSites[bIdx][c1][rng.nextInt(blockSpeciesSizes[bIdx][c1])];
             int j = blockSpeciesSites[bIdx][c2][rng.nextInt(blockSpeciesSizes[bIdx][c2])];
 
-            double dE = Embeddings.deltaEExchangeCvcf(
+            double dE = Embeddings.deltaEExchangeCvcfV2(
                     i, j, config, flatEmbData, flatBasisMatrix, siteToCfIndex,
                     ncf, eciCvcf, basis, scratch, maxEmbPerCol, eciOrth, numComp);
 
@@ -538,7 +538,7 @@ public class MetropolisMC {
         private final double      R;
         private final double[]    eci;
         private final int[]       multiSiteEmbedCounts;
-        private final CvCfBasis   basis;
+        private final ClusterBasisTransform   basis;
         private final List<List<Embeddings.Embedding>> cfEmbeddings;
         private final List<List<Embeddings.Embedding>> pointCfEmbeddings;
         private final double[][]  basisMatrix;
@@ -558,7 +558,7 @@ public class MetropolisMC {
 
         @SuppressWarnings("unchecked")
         Sampler(int N, int[] orbitSizes, List<List<Cluster>> orbits, double R,
-                double[] eci, int[] multiSiteEmbedCounts, CvCfBasis basis,
+                double[] eci, int[] multiSiteEmbedCounts, ClusterBasisTransform basis,
                 List<List<Embeddings.Embedding>> cfEmbeddings,
                 List<List<Embeddings.Embedding>> pointCfEmbeddings, double[][] basisMatrix) {
             if (N <= 0) throw new IllegalArgumentException("N must be > 0");
@@ -574,7 +574,7 @@ public class MetropolisMC {
             this.pointCfEmbeddings    = pointCfEmbeddings;
             this.basisMatrix          = basisMatrix;
 
-            int ncf = (basis != null) ? basis.numNonPointCfs : 0;
+            int ncf = (basis != null) ? basis.numNonPointCfs() : 0;
             this.sumCF    = new double[ncf];
             this.seriesCF = new ArrayList[ncf];
             for (int l = 0; l < ncf; l++) this.seriesCF[l] = new ArrayList<>();
@@ -598,7 +598,7 @@ public class MetropolisMC {
                 return;
             }
 
-            int ncf = basis.numNonPointCfs;
+            int ncf = basis.numNonPointCfs();
 
             // Use incremental CF sums if available; otherwise full measurement scan
             double[] uOrth;
@@ -611,7 +611,7 @@ public class MetropolisMC {
             }
 
             // Transform to CVCF basis: v = Tinv · u_full
-            if (basis.Tinv == null && !hmixWarnedOnce) {
+            if (basis == null && !hmixWarnedOnce) {
                 SLOG.warning("CvCf Tinv unavailable — reporting orthogonal CFs as CVCF approximation.");
                 hmixWarnedOnce = true;
             }
@@ -675,7 +675,7 @@ public class MetropolisMC {
 
         double[] meanCFs() {
             if (basis == null || nSamples == 0) return new double[0];
-            int ncf    = basis.numNonPointCfs;
+            int ncf    = basis.numNonPointCfs();
             double[] r = new double[ncf];
             for (int l = 0; l < ncf; l++) r[l] = sumCF[l] / nSamples;
             return r;
@@ -693,7 +693,7 @@ public class MetropolisMC {
 
         void reset() {
             sumHmix = 0; sumHmix2 = 0;
-            int ncf = (basis != null) ? basis.numNonPointCfs : 0;
+            int ncf = (basis != null) ? basis.numNonPointCfs() : 0;
             sumCF = new double[ncf];
             nSamples = 0;
             seriesHmix.clear();

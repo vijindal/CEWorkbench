@@ -1,6 +1,6 @@
 package org.ce.calculation;
 
-import org.ce.model.cvm.CvCfBasis;
+import org.ce.model.cluster.ClusterBasisTransform;
 import org.ce.model.hamiltonian.CECEntry;
 import org.ce.model.hamiltonian.CECEvaluator;
 
@@ -67,11 +67,11 @@ public final class EciValidator {
      * @param cec   Hamiltonian to check; null or empty terms yields all-unmapped
      * @param basis target basis defining expected names and ordering
      */
-    public static Result validate(CECEntry cec, CvCfBasis basis) {
+    public static Result validate(CECEntry cec, ClusterBasisTransform basis) {
         return validate(cec,
-                basis.cfNames.subList(0, basis.numNonPointCfs),
+                basis.cfNames().subList(0, basis.numNonPointCfs()),
                 CECEvaluator.buildLookupMap(basis),
-                basis.totalCfs());
+                basis.cfNames().size());
     }
 
     /**

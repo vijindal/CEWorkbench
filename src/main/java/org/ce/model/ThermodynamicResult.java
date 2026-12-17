@@ -24,33 +24,76 @@ public class ThermodynamicResult {
     /** The specific property that was requested for this calculation (optional). */
     public final org.ce.calculation.CalculationDescriptor.Property requestedProp;
 
+    /** One Cowley-Warren pair SRO parameter. */
+    public static final class PairSro {
+        public final int i;
+        public final int j;
+        public final double probability;
+        public final double reference;
+        public final double alpha;
+
+        public PairSro(int i, int j, double probability, double reference, double alpha) {
+            this.i = i;
+            this.j = j;
+            this.probability = probability;
+            this.reference = reference;
+            this.alpha = alpha;
+        }
+
+        @Override
+        public String toString() {
+            return String.format("PairSro[%d-%d p=%.6f ref=%.6f alpha=%+.6f]",
+                    i, j, probability, reference, alpha);
+        }
+    }
+
+    /** Cowley-Warren quaternary tetrahedron SRO parameter. */
+    public static final class TetrahedronSro {
+        public final String cfName;
+        public final double probability;
+        public final double reference;
+        public final double alpha;
+
+        public TetrahedronSro(String cfName, double probability, double reference, double alpha) {
+            this.cfName = cfName;
+            this.probability = probability;
+            this.reference = reference;
+            this.alpha = alpha;
+        }
+
+        @Override
+        public String toString() {
+            return String.format("TetrahedronSro[%s p=%.6f ref=%.6f alpha=%+.6f]",
+                    cfName, probability, reference, alpha);
+        }
+    }
+
     /**
      * Cowley-Warren short-range order parameters (Jindal &amp; Lele 2025, Eq. 40),
      * keyed by neighbour shell — {@code "1NN"} and {@code "2NN"}. Null if not
-     * computed (MCS, or a CVM run where cluster variables were unavailable).
+     * computed.
      *
      * <p>Set separately from the constructor via {@link #withSro} so the existing
      * constructor signatures stay unchanged.</p>
      */
-    public java.util.Map<String, java.util.List<org.ce.model.cvm.CVMGibbsModel.PairSro>> sro;
+    public java.util.Map<String, java.util.List<PairSro>> sro;
 
     /** Attaches SRO parameters and returns {@code this} for chaining. */
     public ThermodynamicResult withSro(
-            java.util.Map<String, java.util.List<org.ce.model.cvm.CVMGibbsModel.PairSro>> sro) {
+            java.util.Map<String, java.util.List<PairSro>> sro) {
         this.sro = sro;
         return this;
     }
 
     /**
      * Cowley-Warren quaternary tetrahedron SRO (Jindal &amp; Lele 2025, Eq.
-     * 41), keyed by CVCF CF name (e.g. {@code "v4ABCD1"}). Null unless the
-     * system is a 4-component CVM run and that CF exists in its basis.
+     * 41), keyed by CVCF CF name (e.g. {@code "v4ABCD1"}). Null unless computed.
      */
-    public java.util.Map<String, org.ce.model.cvm.CVMGibbsModel.TetrahedronSro> tetrahedronSro;
+    public java.util.Map<String, TetrahedronSro> tetrahedronSro;
 
     /** Attaches tetrahedron SRO parameters and returns {@code this} for chaining. */
     public ThermodynamicResult withTetrahedronSro(
-            java.util.Map<String, org.ce.model.cvm.CVMGibbsModel.TetrahedronSro> tetrahedronSro) {
+            java.util.Map<String, TetrahedronSro> tetrahedronSro) {
         this.tetrahedronSro = tetrahedronSro;
         return this;
     }

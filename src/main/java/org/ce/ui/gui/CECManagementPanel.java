@@ -338,7 +338,7 @@ public class CECManagementPanel extends JPanel {
                 return appCtx.getCalculationService().getOrBuildSession(
                         new org.ce.calculation.CalculationDescriptor.ModelSpecifications(
                                 sysId.elements(), sysId.structure(), sysId.model(),
-                                org.ce.model.ModelSession.EngineConfig.CVM),
+                                org.ce.model.ModelSession.EngineConfig.MCS),
                         this::publish);
             }
 

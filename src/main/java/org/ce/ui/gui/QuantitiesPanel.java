@@ -54,13 +54,10 @@ public class QuantitiesPanel extends JPanel {
         add(grid, BorderLayout.CENTER);
 
         // Wire session listener for engine-aware disabling
-        context.addSessionListener(session -> {
-            boolean isCvm = (session == null) || session.engineConfig.isCvm();
-            updateCheckboxStates(isCvm);
-        });
+        context.addSessionListener(session -> updateCheckboxStates(false));
 
-        // Initial state — assume CVM (no session yet)
-        updateCheckboxStates(true);
+        // Initial state — MCS mode
+        updateCheckboxStates(false);
 
         // Sync checkboxes when selection model changes externally
         selectionModel.addChangeListener(this::syncFromModel);

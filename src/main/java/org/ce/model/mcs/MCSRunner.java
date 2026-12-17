@@ -4,7 +4,7 @@ import org.ce.debug.MCSDebug;
 import org.ce.model.ModelSession;
 import org.ce.model.PhysicsConstants;
 import org.ce.model.hamiltonian.CECEvaluator;
-import org.ce.model.cvm.CvCfBasis;
+import org.ce.model.cluster.ClusterBasisTransform;
 import org.ce.model.mcs.MetropolisMC.MCSUpdate;
 import org.ce.model.mcs.MetropolisMC.MCResult;
 
@@ -123,34 +123,34 @@ public class MCSRunner {
     }
 
     /**
+     * Builds a runner directly from orthogonal-basis ECIs (multiplicity-absorbed,
+     * length {@code >= geo.getNcf()}), bypassing CVCF Hamiltonian evaluation.
+     */
+    public static MCSRunner forOrthogonalEci(MCSGeometry geo, double[] eciOrth, double T) {
+        Embeddings.CsrSiteToCfIndex siteToCfIndex = Embeddings.buildSiteToCfIndex(geo.cfEmbeddings, geo.nSites());
+        double[] eciZero = new double[geo.getNcf()];
+        return new MCSRunner(geo, eciZero, eciOrth.clone(), siteToCfIndex, T, PhysicsConstants.R_GAS);
+    }
+
+    /**
      * Pre-computes eciOrth[m] = Σ_l eciCvcf[l] × Tinv[l][m].
      * This allows ΔE = N × Σ_m ΔuOrth[m] × eciOrth[m] — a single dot product
      * instead of Tinv matrix-vector multiply followed by ECI dot product.
      */
-    private static double[] computeEciOrth(double[] eciCvcf, CvCfBasis basis) {
-        if (basis == null || basis.Tinv == null) return null;
-        double[][] Tinv = basis.Tinv;
-        int ncf = basis.numNonPointCfs;
-        int tCols = Tinv[0].length;
-        double[] eciOrth = new double[tCols];
-        for (int m = 0; m < tCols; m++) {
-            double sum = 0.0;
-            for (int l = 0; l < ncf && l < eciCvcf.length && l < Tinv.length; l++) {
-                sum += eciCvcf[l] * Tinv[l][m];
-            }
-            eciOrth[m] = sum;
-        }
-        return eciOrth;
+    private static double[] computeEciOrth(double[] eciCvcf, ClusterBasisTransform basis) {
+        return basis != null ? basis.toOrthogonalEci(eciCvcf) : null;
     }
 
-    /** Holds the MCResult and Sampler from one run. */
+    /** Holds the MCResult, Sampler, and final LatticeConfig from one run. */
     public static final class MCSRunResult {
         public final MCResult result;
         public final MetropolisMC.Sampler sampler;
+        public final LatticeConfig finalConfig;
 
-        public MCSRunResult(MCResult result, MetropolisMC.Sampler sampler) {
-            this.result  = result;
-            this.sampler = sampler;
+        public MCSRunResult(MCResult result, MetropolisMC.Sampler sampler, LatticeConfig finalConfig) {
+            this.result      = result;
+            this.sampler     = sampler;
+            this.finalConfig = finalConfig;
         }
     }
 
@@ -166,6 +166,38 @@ public class MCSRunner {
             Consumer<String> progressSink,
             Consumer<MCSUpdate> updateListener,
             BooleanSupplier cancellationCheck) {
+        return run(xFrac, nEquil, nAvg, seed, false, progressSink, updateListener, cancellationCheck);
+    }
+
+    /**
+     * Steps 1–7 with optional {@code deterministic} flag (disables parallel checkerboard
+     * {@code ThreadLocalRandom} so a fixed {@code seed} is bitwise reproducible).
+     */
+    public MCSRunResult run(
+            double[] xFrac,
+            int nEquil,
+            int nAvg,
+            long seed,
+            boolean deterministic,
+            Consumer<String> progressSink,
+            Consumer<MCSUpdate> updateListener,
+            BooleanSupplier cancellationCheck) {
+        return run(xFrac, nEquil, nAvg, seed, deterministic, null, progressSink, updateListener, cancellationCheck);
+    }
+
+    /**
+     * Steps 1–7 with optional {@code initialConfig} for warm-starting temperature scans.
+     */
+    public MCSRunResult run(
+            double[] xFrac,
+            int nEquil,
+            int nAvg,
+            long seed,
+            boolean deterministic,
+            LatticeConfig initialConfig,
+            Consumer<String> progressSink,
+            Consumer<MCSUpdate> updateListener,
+            BooleanSupplier cancellationCheck) {
 
         int N = geo.nSites();
         LOG.fine(String.format("MCSRunner.run — N=%d, T=%.1f K, nEquil=%d, nAvg=%d", N, T, nEquil, nAvg));
@@ -175,9 +207,15 @@ public class MCSRunner {
                 geo.L, N, geo.numComp, T, Arrays.toString(xFrac)));
 
         Random rng = new Random(seed);
-        LatticeConfig config = new LatticeConfig(N, geo.numComp);
-        config.randomise(xFrac, rng);
-        emit(progressSink, String.format("  Step 1 [INIT]   random occupation set (seed=%d)", seed));
+        LatticeConfig config;
+        if (initialConfig != null && initialConfig.getN() == N && initialConfig.getNumComp() == geo.numComp) {
+            config = initialConfig.copy();
+            emit(progressSink, "  Step 1 [INIT]   warm-started from previous lattice configuration");
+        } else {
+            config = new LatticeConfig(N, geo.numComp);
+            config.randomise(xFrac, rng);
+            emit(progressSink, String.format("  Step 1 [INIT]   random occupation set (seed=%d)", seed));
+        }
 
         emit(progressSink, "  Step 2 [HAMILTONIAN]  computing E(σ₀) via CVCF cluster expansion...");
 
@@ -188,10 +226,13 @@ public class MCSRunner {
                 geo.multiSiteEmbedCounts, geo.basis, geo.cfEmbeddings, geo.pointCfEmbeddings(),
                 geo.basisMatrix);
 
-        // Compute spatial decomposition for parallel execution
-        double rMax = LatticeDecomposer.computeRMax(geo.cfEmbeddings, geo.positions);
-        int blocksPerDim = (geo.L >= 12) ? 4 : 2;
-        LatticeDecomposer.DecomposedLattice dl = LatticeDecomposer.decompose(geo.positions, geo.L, rMax, blocksPerDim);
+        // Compute spatial decomposition for parallel execution (skipped when deterministic)
+        LatticeDecomposer.DecomposedLattice dl = null;
+        if (!deterministic) {
+            double rMax = LatticeDecomposer.computeRMax(geo.cfEmbeddings, geo.positions);
+            int blocksPerDim = (geo.L >= 12) ? 4 : 2;
+            dl = LatticeDecomposer.decompose(geo.positions, geo.L, rMax, blocksPerDim);
+        }
 
         MetropolisMC engine = new MetropolisMC(
                 geo.cfEmbeddings, geo.pointCfEmbeddings(), geo.basisMatrix, siteToCfIndex,
@@ -227,7 +268,13 @@ public class MCSRunner {
             emit(progressSink, sb.toString());
         }
 
-        return new MCSRunResult(result, sampler);
+        return new MCSRunResult(result, sampler, config);
+    }
+
+    /** Returns a {@link LocalEnergyModel} view of this runner's CVCF Hamiltonian. */
+    public LocalEnergyModel energyModel() {
+        int ncf = geo.basis != null ? geo.basis.numNonPointCfs : eciCvcf.length;
+        return LocalEnergyModel.cvcf(geo, eciCvcf, eciOrth, siteToCfIndex, ncf);
     }
 
     public int nSites() { return geo.nSites(); }
@@ -235,23 +282,5 @@ public class MCSRunner {
 
     private static void emit(Consumer<String> sink, String msg) {
         if (sink != null) sink.accept(msg);
-    }
-
-    public static final class Debug {
-        private Debug() {}
-        public static void printMcsSummary(MCResult result) {
-            System.out.println("============================================================");
-            System.out.println("  MCS SIMULATION OUTPUT");
-            System.out.println("============================================================");
-            System.out.printf("  Temperature   : %.2f K%n", result.getTemperature());
-            System.out.printf("  Composition   : %s%n", Arrays.toString(result.getComposition()));
-            System.out.printf("  Acceptance    : %.2f%%%n", result.getAcceptRate() * 100);
-            System.out.printf("  Equilib       : %d sweeps%n", result.getNEquilSweeps());
-            System.out.printf("  Averaging     : %d sweeps%n", result.getNAvgSweeps());
-            System.out.println("------------------------------------------------------------");
-            System.out.printf("  <E>/site      : %.6f J/mol%n", result.getEnergyPerSite());
-            System.out.printf("  <H>/site      : %.6f J/mol%n", result.getHmixPerSite());
-            System.out.println("============================================================");
-        }
     }
 }

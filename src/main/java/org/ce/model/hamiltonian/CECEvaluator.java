@@ -1,6 +1,6 @@
 package org.ce.model.hamiltonian;
 
-import org.ce.model.cvm.CvCfBasis;
+import org.ce.model.cluster.ClusterBasisTransform;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -15,28 +15,20 @@ public class CECEvaluator {
 
     private static final Logger LOG = Logger.getLogger(CECEvaluator.class.getName());
 
-    public static double[] evaluate(CECEntry cec, double temperature, CvCfBasis basis, String label) {
+    public static double[] evaluate(CECEntry cec, double temperature, ClusterBasisTransform basis, String label) {
         return evaluate(cec, temperature, basis, label, null);
     }
 
     /**
      * Evaluates ECI at a given temperature and maps them to the basis.
-     * 
-     * @param cec         Hamiltonian data
-     * @param temperature system temperature in Kelvin
-     * @param basis       target basis (defining name mapping and ordering)
-     * @param label       label for logging (e.g., "CVM", "MCS")
-     * @param sink        optional sink for user-visible output
-     * @return array of evaluated ECIs indexed by basis.cfNames (0..numNonPointCfs-1)
      */
-    public static double[] evaluate(CECEntry cec, double temperature, CvCfBasis basis, String label, java.util.function.Consumer<String> sink) {
-        int ncf = basis.numNonPointCfs;
+    public static double[] evaluate(CECEntry cec, double temperature, ClusterBasisTransform basis, String label, java.util.function.Consumer<String> sink) {
+        int ncf = basis.numNonPointCfs();
         double[] eci = new double[ncf];
         boolean[] mapped = new boolean[ncf];
 
         if (cec == null || cec.cecTerms == null || cec.cecTerms.length == 0) {
-            LOG.warning(String.format("[%s] No CEC terms provided for %s—all interactions will be zero!", 
-                    label, basis.structurePhase));
+            LOG.warning(String.format("[%s] No CEC terms provided — all interactions will be zero!", label));
             return eci;
         }
 
@@ -54,7 +46,7 @@ public class CECEvaluator {
             String termName = term.name;
             if (termName == null) continue;
 
-            Integer idx = resolveIndex(termName, lookup, basis.totalCfs());
+            Integer idx = resolveIndex(termName, lookup, basis.cfNames().size());
 
             if (idx != null && idx >= 0 && idx < ncf) {
                 double val = term.a + term.b * temperature;
@@ -78,7 +70,7 @@ public class CECEvaluator {
             sb.append(String.format("  [%s Model] Evaluated ECIs at T=%.1f K:\n", label, temperature));
             for (int i = 0; i < ncf; i++) {
                 if (mapped[i]) {
-                    sb.append(String.format("    - %-12s: %10.6f J/mol\n", basis.cfNames.get(i), eci[i]));
+                    sb.append(String.format("    - %-12s: %10.6f J/mol\n", basis.cfNames().get(i), eci[i]));
                 }
             }
             sink.accept(sb.toString().trim());
@@ -95,8 +87,8 @@ public class CECEvaluator {
      * A second, divergent copy of the matching logic would let a name validate but
      * fail to map — silently zeroing that interaction.</p>
      */
-    public static Map<String, Integer> buildLookupMap(CvCfBasis basis) {
-        return buildAliasMap(basis.cfNames.subList(0, basis.numNonPointCfs));
+    public static Map<String, Integer> buildLookupMap(ClusterBasisTransform basis) {
+        return buildAliasMap(basis.cfNames().subList(0, basis.numNonPointCfs()));
     }
 
     /**
@@ -158,16 +150,17 @@ public class CECEvaluator {
         return null;
     }
 
-    private static void reportMappingQuality(String label, CvCfBasis basis, boolean[] mapped, 
+    private static void reportMappingQuality(String label, ClusterBasisTransform basis, boolean[] mapped,
                                            java.util.List<String> unmatched, int loadCount, int ncf) {
         java.util.List<String> unmappedCfs = new java.util.ArrayList<>();
+        List<String> cfNames = basis.cfNames();
         for (int i = 0; i < ncf; i++) {
-            if (!mapped[i]) unmappedCfs.add(basis.cfNames.get(i));
+            if (!mapped[i]) unmappedCfs.add(cfNames.get(i));
         }
 
         if (!unmappedCfs.isEmpty()) {
-            LOG.warning(String.format("[%s-MAPPING] Unmapped CFs (missing from %s Hamiltonian): %s", 
-                    label, basis.structurePhase, unmappedCfs));
+            LOG.warning(String.format("[%s-MAPPING] Unmapped CFs (missing from Hamiltonian): %s",
+                    label, unmappedCfs));
         }
         if (!unmatched.isEmpty()) {
             LOG.warning(String.format("[%s-MAPPING] Unmatched CEC terms (not found in basis): %s", 

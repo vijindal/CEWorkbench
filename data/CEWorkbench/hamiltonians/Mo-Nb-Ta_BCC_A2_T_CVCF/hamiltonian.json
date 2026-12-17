@@ -56,7 +56,7 @@
       "description": "v3AB (Mo-Nb triangle)",
       "numSites": 3,
       "multiplicity": 12.0,
-      "a": 894.0,
+      "a": 1871.0,
       "b": 0.0
     },
     {
@@ -72,7 +72,7 @@
       "description": "v3BC (Nb-Ta triangle)",
       "numSites": 3,
       "multiplicity": 12.0,
-      "a": -630.0,
+      "a": -190.0,
       "b": 0.0
     },
     {
@@ -104,7 +104,7 @@
       "description": "v22AB (Mo-Nb II-pair)",
       "numSites": 2,
       "multiplicity": 3.0,
-      "a": -11887.0,
+      "a": -11822.0,
       "b": 0.0
     },
     {
@@ -120,7 +120,7 @@
       "description": "v22BC (Nb-Ta II-pair)",
       "numSites": 2,
       "multiplicity": 3.0,
-      "a": -501.0,
+      "a": -284.0,
       "b": 0.0
     },
     {
@@ -128,7 +128,7 @@
       "description": "v21AB (Mo-Nb I-pair)",
       "numSites": 2,
       "multiplicity": 4.0,
-      "a": -23774.0,
+      "a": -23644.0,
       "b": 0.0
     },
     {
@@ -144,7 +144,7 @@
       "description": "v21BC (Nb-Ta I-pair)",
       "numSites": 2,
       "multiplicity": 4.0,
-      "a": -1002.0,
+      "a": -568.0,
       "b": 0.0
     }
   ],

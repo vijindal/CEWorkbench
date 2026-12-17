@@ -43,7 +43,7 @@ public class Main {
     public static void main(String[] args) {
         java.util.List<String> argList = new java.util.ArrayList<>(java.util.Arrays.asList(args));
         verbose = argList.remove("--verbose") || argList.remove("-v");
-        EngineConfig engine = EngineConfig.CVM;
+        EngineConfig engine = EngineConfig.MCS;
         int engineFlagIdx = argList.indexOf("--engine");
         if (engineFlagIdx >= 0) {
             if (engineFlagIdx + 1 >= argList.size()) {

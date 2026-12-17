@@ -4,7 +4,7 @@ import org.ce.model.cluster.ClusterCFIdentificationPipeline.PipelineResult;
 import org.ce.model.cluster.ClusterCFIdentificationPipeline.GroupedCFData;
 import org.ce.model.cluster.CFIdentificationResult;
 import org.ce.model.cluster.ClusterIdentificationRequest;
-import org.ce.model.cvm.CvCfBasis;
+import org.ce.model.cluster.CvCfBasis;
 import org.ce.model.hamiltonian.CECEntry;
 import org.ce.model.hamiltonian.NumericalCECTransformer;
 import org.ce.model.storage.DataStore;

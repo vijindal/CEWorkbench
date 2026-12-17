@@ -28,12 +28,11 @@ public final class ModelSession {
      */
     public static final String INLINE_HAMILTONIAN_ID = "<inline>";
 
-    /** Engine type for a calculation session. CVM always uses the CVCF basis. */
+    /** Engine type for a calculation session. */
     public enum EngineConfig {
-        CVM, MCS;
+        MCS;
 
-        public boolean isCvm() { return this == CVM; }
-        public boolean isMcs() { return this == MCS; }
+        public boolean isMcs() { return true; }
     }
 
     // =========================================================================

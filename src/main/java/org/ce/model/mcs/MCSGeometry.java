@@ -12,7 +12,7 @@ import org.ce.model.cluster.ClusterCFIdentificationPipeline.ClusCoordListData;
 import org.ce.model.cluster.ClusterCFIdentificationPipeline.PipelineResult;
 import org.ce.model.storage.InputLoader;
 import org.ce.model.cluster.SpaceGroup;
-import org.ce.model.cvm.CvCfBasis;
+import org.ce.model.cluster.CvCfBasis;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
@@ -161,7 +161,9 @@ public final class MCSGeometry {
 
         if (basis != null && matData != null) {
             this.cfEmbeddings = Embeddings.generateCfEmbeddings(
-                    this.positions, clusterData, L, matData.getCfBasisIndices(), pr.getLcf());
+                    this.positions, clusterData, L, matData.getCfBasisIndices(),
+                    matData.getCfBasisSites(), pr.getLcf(),
+                    disorderedSpaceGroup.getOperations());
             this.pointCfEmbeddings = Embeddings.generatePointCfEmbeddings(
                     nSites(), matData.getCfBasisIndices(), ncf);
             this.basisMatrix = Embeddings.buildBasisValues(numComp);
@@ -241,6 +243,8 @@ public final class MCSGeometry {
     public double[][] getBasisMatrix() { return basisMatrix; }
     public double[] getFlatBasisMatrix() { return flatBasisMatrix; }
     public CvCfBasis getBasis() { return basis; }
+    public int getL() { return L; }
+    public List<Vector3D> getPositions() { return positions; }
     public int getNcf() { return ncf; }
 
     /**

@@ -367,12 +367,12 @@ public final class QuaternarySquareScan {
         }
         if (quantity instanceof PairSroQuantity sq) {
             if (r.sro == null) return Double.NaN;
-            List<org.ce.model.cvm.CVMGibbsModel.PairSro> shell = r.sro.get("1NN");
+            List<org.ce.model.ThermodynamicResult.PairSro> shell = r.sro.get("1NN");
             if (shell == null) return Double.NaN;
             int ia = elements.indexOf(sq.elementA());
             int ib = elements.indexOf(sq.elementB());
             if (ia < 0 || ib < 0) return Double.NaN;
-            for (org.ce.model.cvm.CVMGibbsModel.PairSro pair : shell) {
+            for (org.ce.model.ThermodynamicResult.PairSro pair : shell) {
                 if ((pair.i == ia && pair.j == ib) || (pair.i == ib && pair.j == ia)) {
                     return pair.alpha;
                 }
@@ -381,7 +381,7 @@ public final class QuaternarySquareScan {
         }
         if (quantity instanceof TetrahedronSroQuantity tq) {
             if (r.tetrahedronSro == null) return Double.NaN;
-            org.ce.model.cvm.CVMGibbsModel.TetrahedronSro t = r.tetrahedronSro.get(tq.cfName());
+            org.ce.model.ThermodynamicResult.TetrahedronSro t = r.tetrahedronSro.get(tq.cfName());
             return t == null ? Double.NaN : t.alpha;
         }
         return Double.NaN;

@@ -120,10 +120,12 @@ public final class CalculationDescriptor {
     /** Metadata provider for discoverable properties and requirements. */
     public static final class Registry {
         public static List<Property> getAvailableProperties(EngineConfig engine) {
-            if (engine.isCvm()) return Arrays.asList(Property.GIBBS_ENERGY, Property.ENTHALPY, Property.ENTROPY);
-            // HEAT_CAPACITY omitted: ThermodynamicWorkflow.runMcs does not populate it yet
-            // (MCSStatisticsProcessor is not wired in — see CHANGELOG.md "Known gap").
-            return Arrays.asList(Property.ENTHALPY, Property.CORRELATION_FUNCTIONS);
+            return Arrays.asList(
+                    Property.ENTHALPY,
+                    Property.HEAT_CAPACITY,
+                    Property.GIBBS_ENERGY,
+                    Property.ENTROPY,
+                    Property.CORRELATION_FUNCTIONS);
         }
 
         public static List<Mode> getAvailableModes(Property property, EngineConfig engine) {

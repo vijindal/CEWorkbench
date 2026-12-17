@@ -1995,7 +1995,7 @@ public final class ClusterCFIdentificationPipeline {
         // hit the missing-basis error at that point instead, which is the
         // natural place for it.
         String parentStructure = resolveParentStructure(structurePhase);
-        String cvcfLookupStructure = org.ce.model.cvm.CvCfBasis.isSupported(structurePhase, model, numComponents)
+        String cvcfLookupStructure = org.ce.model.cluster.CvCfBasis.isSupported(structurePhase, model, numComponents)
                 ? structurePhase
                 : parentStructure;
         List<String> uNames = null;
@@ -2004,9 +2004,9 @@ public final class ClusterCFIdentificationPipeline {
         List<String> eNames = null;
         double[] vRandEqui = null;
 
-        if (org.ce.model.cvm.CvCfBasis.isSupported(cvcfLookupStructure, model, numComponents)) {
+        if (org.ce.model.cluster.CvCfBasis.isSupported(cvcfLookupStructure, model, numComponents)) {
             emit(progressSink, "\n[STAGE 4]: Basis Transformation...");
-            org.ce.model.cvm.CvCfBasis cvcfBasis = org.ce.model.cvm.CvCfBasis.generate(
+            org.ce.model.cluster.CvCfBasis cvcfBasis = org.ce.model.cluster.CvCfBasis.generate(
                     cvcfLookupStructure,
                     partialResult,
                     matrixData,
@@ -2024,7 +2024,7 @@ public final class ClusterCFIdentificationPipeline {
         } else {
             emit(progressSink, "\n[STAGE 4]: SKIPPED — no CVCF basis registered for parent structure '"
                     + parentStructure + "', model '" + model + "', " + numComponents + " components. "
-                    + org.ce.model.cvm.CvCfBasis.supportedSummary()
+                    + org.ce.model.cluster.CvCfBasis.supportedSummary()
                     + ". Cluster/CF identification (Stages 0-3) completed normally; CVM calculation is "
                     + "unavailable for this system until a CvCfBasis registration is added.");
         }

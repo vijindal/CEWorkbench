@@ -276,7 +276,7 @@ public class QuaternarySquarePlotPanel extends JPanel {
             @Override
             protected File[] doInBackground() throws Exception {
                 var modelSpecs = new org.ce.calculation.CalculationDescriptor.ModelSpecifications(
-                        sys.elements(), sys.structure(), sys.model(), org.ce.model.ModelSession.EngineConfig.CVM);
+                        sys.elements(), sys.structure(), sys.model(), org.ce.model.ModelSession.EngineConfig.MCS);
                 ModelSession session = service.getOrBuildSession(modelSpecs, logSink);
 
                 Consumer<ProgressEvent> progressSinkAbcd = evt -> {

@@ -59,7 +59,7 @@ public final class BinaryExtractionVerification {
 
         CEWorkbenchContext ctx = new CEWorkbenchContext(new Workspace());
         ModelSession session = new ModelSession.Builder(ctx.getHamiltonianStore())
-                .build(new SystemId("Nb-Ti-V-Zr", "BCC_A2", "T"), EngineConfig.CVM, null);
+                .build(new SystemId("Nb-Ti-V-Zr", "BCC_A2", "T"), EngineConfig.MCS, null);
         List<String> elements = List.of("Nb", "Ti", "V", "Zr");
 
         System.out.printf("%n  parent stores its terms as: %s ...%n",

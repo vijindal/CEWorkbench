@@ -55,7 +55,7 @@ public final class GuiPathSmokeTest {
 
         // The GUI's own defaults, as DynamicCalculationPanel pre-fills them.
         ModelSpecifications modelSpecs = new ModelSpecifications(
-                "Nb-Ti", "BCC_A2", "T", ModelSession.EngineConfig.CVM);
+                "Nb-Ti", "BCC_A2", "T", ModelSession.EngineConfig.MCS);
 
         JobSpecifications specs = new JobSpecifications(Property.GIBBS_ENERGY, Mode.ANALYSIS);
 

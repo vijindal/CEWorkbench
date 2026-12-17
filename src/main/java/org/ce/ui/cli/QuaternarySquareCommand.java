@@ -213,7 +213,7 @@ public final class QuaternarySquareCommand {
         String model = text(sys, "model");
         EngineConfig engine = sys.hasNonNull("engine")
                 ? EngineConfig.valueOf(sys.get("engine").asText().trim().toUpperCase())
-                : EngineConfig.CVM;
+                : EngineConfig.MCS;
 
         List<String> elements = java.util.Arrays.asList(elementsRaw.split("-"));
         if (elements.size() != 4)

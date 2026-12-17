@@ -35,7 +35,7 @@ public final class SquarePlotRenderSmokeTest {
         Workspace workspace = new Workspace();
         CEWorkbenchContext context = new CEWorkbenchContext(workspace);
         ModelSession session = new ModelSession.Builder(context.getHamiltonianStore())
-                .build(new SystemId("Nb-Ti-V-Zr", "BCC_A2", "T"), EngineConfig.CVM, null);
+                .build(new SystemId("Nb-Ti-V-Zr", "BCC_A2", "T"), EngineConfig.MCS, null);
         CalculationService service = context.getCalculationService();
 
         List<String> slotOrder = List.of("Nb", "Ti", "V", "Zr");

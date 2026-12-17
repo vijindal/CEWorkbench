@@ -18,8 +18,7 @@ import org.ce.calculation.workflow.CalculationService;
 import org.ce.model.ModelSession;
 import org.ce.model.ModelSession.EngineConfig;
 import org.ce.model.ThermodynamicResult;
-import org.ce.model.cvm.CvCfBasis;
-import org.ce.model.cvm.CVMGibbsModel;
+import org.ce.model.cluster.CvCfBasis;
 import org.ce.model.hamiltonian.CECEntry;
 import org.ce.model.storage.Workspace.SystemId;
 
@@ -338,7 +337,7 @@ public final class ApiCommand {
             ObjectNode sroNode = p.putObject("sro");
             r.sro.forEach((shell, pairs) -> {
                 ObjectNode shellNode = sroNode.putObject(shell);
-                for (CVMGibbsModel.PairSro s : pairs) {
+                for (org.ce.model.ThermodynamicResult.PairSro s : pairs) {
                     if (s.i >= order.size() || s.j >= order.size()) continue;
                     ObjectNode e = shellNode.putObject(order.get(s.i) + "-" + order.get(s.j));
                     e.put("alpha", s.alpha);
@@ -404,12 +403,13 @@ public final class ApiCommand {
         int L      = n.hasNonNull("L")      ? n.get("L").asInt()      : CalculationService.McsParams.DEFAULT.L();
         int nEquil = n.hasNonNull("nEquil") ? n.get("nEquil").asInt() : CalculationService.McsParams.DEFAULT.nEquil();
         int nAvg   = n.hasNonNull("nAvg")   ? n.get("nAvg").asInt()   : CalculationService.McsParams.DEFAULT.nAvg();
+        Long seed  = n.hasNonNull("seed")   ? n.get("seed").asLong()  : null;
 
         if (L < 1) throw new ApiError("INVALID_CONDITIONS", "mcsParams.L must be >= 1 (got " + L + ").");
         if (nEquil < 0) throw new ApiError("INVALID_CONDITIONS", "mcsParams.nEquil must be >= 0 (got " + nEquil + ").");
         if (nAvg < 1) throw new ApiError("INVALID_CONDITIONS", "mcsParams.nAvg must be >= 1 (got " + nAvg + ").");
 
-        return new CalculationService.McsParams(L, nEquil, nAvg);
+        return new CalculationService.McsParams(L, nEquil, nAvg, seed);
     }
 
     /** Accepts a scalar (fixed) or {"start":..,"end":..,"step":..} object. */

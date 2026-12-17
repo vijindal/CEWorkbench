@@ -48,7 +48,7 @@ public class DynamicCalculationPanel extends JPanel {
     private final JComboBox<String> elementsCombo  = makeEditable("Nb-Ti", "Cu-Au", "Al-Ti", "Nb-Mo");
     private final JComboBox<String> structureCombo = makeEditable("BCC_A2", "FCC_A1", "HCP_A3");
     private final JComboBox<String> modelCombo     = makeEditable("T", "T2");
-    private final JComboBox<String> engineCombo    = new JComboBox<>(new String[]{"CVM", "MCS"});
+    private final JComboBox<String> engineCombo    = new JComboBox<>(new String[]{"MCS"});
 
     // ── Status indicator ──────────────────────────────────────────────────────
     private final DotIcon sessionDot   = new DotIcon(DOT_NONE);

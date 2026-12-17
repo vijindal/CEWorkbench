@@ -4,14 +4,17 @@ import org.ce.calculation.CalculationDescriptor.*;
 import org.ce.calculation.CalculationResult;
 import org.ce.calculation.Conditions;
 import org.ce.calculation.ConditionsScan;
+import org.ce.calculation.workflow.thermo.ThermodynamicIntegrator;
 import org.ce.calculation.workflow.thermo.ThermodynamicWorkflow;
 import org.ce.model.ModelSession;
 import org.ce.model.ModelSession.EngineConfig;
 import org.ce.model.ProgressEvent;
 import org.ce.model.ThermodynamicResult;
+import org.ce.model.mcs.LatticeConfig;
 import org.ce.model.storage.Workspace.SystemId;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -36,9 +39,10 @@ public class CalculationService {
         this.thermoWorkflow = thermoWorkflow;
     }
 
-    /** Algorithm parameters for the MCS engine. Not physical conditions — CVM callers never need these. */
-    public record McsParams(int L, int nEquil, int nAvg) {
-        public static final McsParams DEFAULT = new McsParams(4, 1000, 2000);
+    /** Algorithm parameters for the MCS engine. Not physical conditions. */
+    public record McsParams(int L, int nEquil, int nAvg, Long seed) {
+        public static final McsParams DEFAULT = new McsParams(4, 1000, 2000, null);
+        public McsParams(int L, int nEquil, int nAvg) { this(L, nEquil, nAvg, null); }
     }
 
     /** Single calculation point — the named entry point external callers use directly. */
@@ -47,7 +51,7 @@ public class CalculationService {
         double[] x = conditions.resolveComposition(session.elements());
         return thermoWorkflow.runCalculation(session, new ThermodynamicWorkflow.Request(
                 conditions.temperature(), x, property, textSink, eventSink,
-                mcsParams.L(), mcsParams.nEquil(), mcsParams.nAvg(), null));
+                mcsParams.L(), mcsParams.nEquil(), mcsParams.nAvg(), mcsParams.seed(), null));
     }
 
     public ThermodynamicResult calculate(ModelSession session, Conditions conditions, Property property,
@@ -55,13 +59,33 @@ public class CalculationService {
         return calculate(session, conditions, property, McsParams.DEFAULT, textSink, eventSink);
     }
 
-    /** Conditions scan — one call, returns every point. */
+    /** Conditions scan — one call, returns every point (warm-starting and TI for T-scans). */
     public List<ThermodynamicResult> calculateScan(ModelSession session, ConditionsScan scan, Property property,
             McsParams mcsParams, Consumer<String> textSink, Consumer<ProgressEvent> eventSink) throws Exception {
         scan.validateAgainst(session.elements()); // fail-fast before running anything
         List<ThermodynamicResult> out = new ArrayList<>();
+        LatticeConfig prevConfig = null;
+        double[] prevX = null;
+        boolean constantComposition = true;
         for (int i = 0; i < scan.pointCount(); i++) {
-            out.add(calculate(session, scan.pointAt(i), property, mcsParams, textSink, eventSink));
+            Conditions c = scan.pointAt(i);
+            double[] x = c.resolveComposition(session.elements());
+            if (prevX != null && !Arrays.equals(prevX, x)) {
+                constantComposition = false;
+                prevConfig = null;
+            }
+            ThermodynamicWorkflow.StepOutput step = thermoWorkflow.runCalculationWithState(
+                    session,
+                    new ThermodynamicWorkflow.Request(
+                            c.temperature(), x, property, textSink, eventSink,
+                            mcsParams.L(), mcsParams.nEquil(), mcsParams.nAvg(),
+                            mcsParams.seed(), prevConfig, null));
+            out.add(step.result());
+            prevConfig = step.finalConfig();
+            prevX = x;
+        }
+        if (constantComposition && out.size() >= 2) {
+            return ThermodynamicIntegrator.integrateTemperatureScan(out);
         }
         return out;
     }
@@ -130,7 +154,7 @@ public class CalculationService {
         return new CalculationResult.Grid(grid);
     }
 
-    public ModelSession getOrBuildSession(ModelSpecifications modelSpecs, Consumer<String> textSink) throws Exception {
+    public synchronized ModelSession getOrBuildSession(ModelSpecifications modelSpecs, Consumer<String> textSink) throws Exception {
         SystemId systemId = new SystemId(modelSpecs.elements(), modelSpecs.structure(), modelSpecs.modelName());
         EngineConfig engineConfig = modelSpecs.engineConfig();
 
@@ -148,5 +172,5 @@ public class CalculationService {
         return cachedSession;
     }
 
-    public ModelSession getLastCachedSession() { return cachedSession; }
+    public synchronized ModelSession getLastCachedSession() { return cachedSession; }
 }

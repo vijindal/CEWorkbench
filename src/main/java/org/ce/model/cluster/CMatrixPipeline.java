@@ -62,6 +62,8 @@ public final class CMatrixPipeline {
         public final SubstituteRules substituteRules;
         /** cfBasisIndices[col] = basis indices for each CF column */
         public final int[][] cfBasisIndices;
+        /** cfBasisSites[col] = representative site positions matching cfBasisIndices[col] */
+        public final Position[][] cfBasisSites;
 
         public List<List<double[][]>> getCmat() {
             return cmat;
@@ -91,6 +93,10 @@ public final class CMatrixPipeline {
             return cfBasisIndices;
         }
 
+        public Position[][] getCfBasisSites() {
+            return cfBasisSites;
+        }
+
         /**
          * Transforms all C-matrix blocks into a new basis using transformation matrix
          * T.
@@ -105,7 +111,7 @@ public final class CMatrixPipeline {
                 }
                 newCmat.add(newTypeBlock);
             }
-            return new CMatrixData(newCmat, lcv, wcv, siteList, pRules, substituteRules, cfBasisIndices);
+            return new CMatrixData(newCmat, lcv, wcv, siteList, pRules, substituteRules, cfBasisIndices, cfBasisSites);
         }
 
         /**
@@ -142,6 +148,18 @@ public final class CMatrixPipeline {
                 ClusterMath.PRules pRules,
                 SubstituteRules substituteRules,
                 int[][] cfBasisIndices) {
+            this(cmat, lcv, wcv, siteList, pRules, substituteRules, cfBasisIndices, null);
+        }
+
+        CMatrixData(
+                List<List<double[][]>> cmat,
+                int[][] lcv,
+                List<List<int[]>> wcv,
+                List<Position> siteList,
+                ClusterMath.PRules pRules,
+                SubstituteRules substituteRules,
+                int[][] cfBasisIndices,
+                Position[][] cfBasisSites) {
             this.cmat = cmat;
             this.lcv = lcv;
             this.wcv = wcv;
@@ -149,6 +167,7 @@ public final class CMatrixPipeline {
             this.pRules = pRules;
             this.substituteRules = substituteRules;
             this.cfBasisIndices = cfBasisIndices;
+            this.cfBasisSites = cfBasisSites;
         }
     }
 
@@ -227,6 +246,7 @@ public final class CMatrixPipeline {
         int totalCfs = cfResult.getTcf();
         Map<CFIndex, Integer> cfColumnMap = buildCfColumnMap(lcf);
         int[][] cfBasisIndices = deriveCfBasisIndices(cfSiteOpList, cfColumnMap, totalCfs);
+        Position[][] cfBasisSites = deriveCfBasisSites(cfSiteOpList, cfColumnMap, siteList, totalCfs);
         emit(sink, "[4] CF column map -> " + totalCfs + " total CFs");
 
         // pRules equivalent: ClusterMath.PRules (Stage 4 reuse)
@@ -240,7 +260,7 @@ public final class CMatrixPipeline {
 
         CMatrixData finalResult = new CMatrixData(
                 result.cmat, result.lcv, result.wcv,
-                siteList, pRules, substituteRules, cfBasisIndices);
+                siteList, pRules, substituteRules, cfBasisIndices, cfBasisSites);
 
         printResults(finalResult, sink);
         emit(sink, "\n========================================================");
@@ -862,6 +882,30 @@ public final class CMatrixPipeline {
                                 + " — totalCfs (from Stage 2 tcf) is inconsistent with the (t,j,k) entries "
                                 + "actually produced by groupSubClus/buildCfColumnMap. This indicates Stage 2 "
                                 + "and Stage 3 CF data are out of sync.");
+            }
+        }
+        return result;
+    }
+
+    static Position[][] deriveCfBasisSites(
+            List<List<List<List<List<SiteOp>>>>> cfSiteOpList,
+            Map<CFIndex, Integer> cfColumnMap,
+            List<Position> siteList,
+            int totalCfs) {
+
+        Position[][] result = new Position[totalCfs][];
+        for (int t = 0; t < cfSiteOpList.size(); t++) {
+            for (int j = 0; j < cfSiteOpList.get(t).size(); j++) {
+                for (int k = 0; k < cfSiteOpList.get(t).get(j).size(); k++) {
+                    Integer col = cfColumnMap.get(new CFIndex(t, j, k));
+                    if (col != null) {
+                        List<SiteOp> ops = cfSiteOpList.get(t).get(j).get(k).get(0);
+                        result[col] = new Position[ops.size()];
+                        for (int m = 0; m < ops.size(); m++) {
+                            result[col][m] = siteList.get(ops.get(m).getSiteIndex());
+                        }
+                    }
+                }
             }
         }
         return result;

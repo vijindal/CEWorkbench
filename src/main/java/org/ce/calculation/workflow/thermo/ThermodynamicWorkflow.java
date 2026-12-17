@@ -6,69 +6,24 @@ import org.ce.model.ModelSession;
 import org.ce.model.PhysicsConstants;
 import org.ce.model.ProgressEvent;
 import org.ce.model.ThermodynamicResult;
-import org.ce.model.cvm.CVMGibbsModel;
-import org.ce.model.equilibrium.CvmNewtonSolver;
-import org.ce.model.mcs.MCSRunner;
+import org.ce.model.mcs.LatticeConfig;
+import org.ce.model.mcs.LocalEnergyModel;
 import org.ce.model.mcs.MCSGeometry;
+import org.ce.model.mcs.MCSRunner;
+import org.ce.model.mcs.McSimulationEngine;
+import org.ce.model.mcs.McsGeometryProvider;
+import org.ce.model.mcs.ObservableExtractor;
+import org.ce.model.mcs.PairSroExtractor;
 import org.ce.model.mcs.MetropolisMC.MCResult;
 
 import java.util.Arrays;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
-import java.util.logging.Logger;
 
 /**
- * Unified engine for thermodynamic calculations (CVM and MCS).
- * Handles caching of expensive model state (minimization loops, geometry).
+ * Unified engine for Monte Carlo thermodynamic calculations (MCS).
+ * Handles caching of expensive model state (supercell geometry and ECI runner).
  */
 public class ThermodynamicWorkflow {
-
-    private static final Logger LOG = Logger.getLogger(ThermodynamicWorkflow.class.getName());
-
-    // Caching records for value-based identity
-    /**
-     * The model for one session, together with the last minimisation result.
-     *
-     * <p>The (T, x) memoisation lives here rather than on the model: it is a
-     * workflow concern -- avoiding a repeated solve for the same requested
-     * point -- not physics. The model itself is a pure evaluator and holds no
-     * current point.</p>
-     */
-    private static final class CvmCache {
-        final ModelSession session;
-        final CVMGibbsModel model;
-        double lastT = Double.NaN;
-        double[] lastX;
-        CvmNewtonSolver.Result lastResult;
-
-        CvmCache(ModelSession session, CVMGibbsModel model) {
-            this.session = session;
-            this.model = model;
-        }
-
-        boolean validFor(ModelSession s) {
-            return session == s;
-        }
-
-        CVMGibbsModel model() {
-            return model;
-        }
-
-        boolean hasResultFor(double t, double[] x) {
-            return lastResult != null
-                    && Math.abs(lastT - t) <= 1.0e-5
-                    && lastX != null
-                    && Arrays.equals(lastX, x);
-        }
-
-        void store(double t, double[] x, CvmNewtonSolver.Result result) {
-            this.lastT = t;
-            this.lastX = x.clone();
-            this.lastResult = result;
-        }
-    }
 
     private record McsCache(ModelSession session, int L, MCSGeometry geo,
             double T, MCSRunner runner) {
@@ -81,8 +36,29 @@ public class ThermodynamicWorkflow {
         }
     }
 
-    private CvmCache cvmCache;
+    /** Pluggable strategy bundle for the MCS pipeline. */
+    public record McsPipeline(
+            McsGeometryProvider geometryProvider,
+            McSimulationEngine simulationEngine,
+            TimeSeriesAnalyzer statsAnalyzer,
+            ObservableExtractor observableExtractor) {
+        public static final McsPipeline DEFAULT = new McsPipeline(
+                McsGeometryProvider.DEFAULT,
+                McSimulationEngine.CANONICAL_METROPOLIS,
+                TimeSeriesAnalyzer.SOKAL_JACKKNIFE,
+                PairSroExtractor.INSTANCE);
+    }
+
+    private final McsPipeline pipeline;
     private McsCache mcsCache;
+
+    public ThermodynamicWorkflow() {
+        this(McsPipeline.DEFAULT);
+    }
+
+    public ThermodynamicWorkflow(McsPipeline pipeline) {
+        this.pipeline = pipeline != null ? pipeline : McsPipeline.DEFAULT;
+    }
 
     /**
      * Request describing a single calculation point.
@@ -96,25 +72,39 @@ public class ThermodynamicWorkflow {
             int mcsL,
             int mcsNEquil,
             int mcsNAvg,
+            Long mcsSeed,
+            LatticeConfig initialConfig,
             double[] fixedCorrelations) {
         public Request(double T, double[] x) {
-            this(T, x, Property.GIBBS_ENERGY, null, null, 4, 1000, 2000, null);
+            this(T, x, Property.ENTHALPY, null, null, 4, 1000, 2000, null, null, null);
+        }
+        public Request(double temperature, double[] composition, Property property,
+                Consumer<String> progressSink, Consumer<ProgressEvent> eventSink,
+                int mcsL, int mcsNEquil, int mcsNAvg, Long mcsSeed, double[] fixedCorrelations) {
+            this(temperature, composition, property, progressSink, eventSink,
+                    mcsL, mcsNEquil, mcsNAvg, mcsSeed, null, fixedCorrelations);
         }
     }
 
+    /** Result of a single MCS point paired with its final lattice configuration for warm-starting. */
+    public record StepOutput(ThermodynamicResult result, LatticeConfig finalConfig) {}
+
     public ThermodynamicResult runCalculation(ModelSession session, Request request) throws Exception {
+        return runCalculationWithState(session, request).result();
+    }
+
+    public StepOutput runCalculationWithState(ModelSession session, Request request) throws Exception {
         validateInputs(session, request.temperature, request.composition);
 
         emit(request.progressSink, String.format(
                 "\nCALCULATION START [%s] — T=%.1f K, x=%s (%s)",
                 session.engineConfig, request.temperature, Arrays.toString(request.composition), request.property));
 
-        ThermodynamicResult result = switch (session.engineConfig) {
-            case CVM -> runCvm(session, request);
+        StepOutput output = switch (session.engineConfig) {
             case MCS -> runMcs(session, request);
         };
-        printResultSummary(request.progressSink, request.temperature, request.composition, result);
-        return result;
+        printResultSummary(request.progressSink, request.temperature, request.composition, output.result());
+        return output;
     }
 
     private void validateInputs(ModelSession session, double T, double[] x) {
@@ -133,135 +123,9 @@ public class ThermodynamicWorkflow {
         }
     }
 
-    // ── CVM Engine ────────────────────────────────────────────────────────────
-
-    private ThermodynamicResult runCvm(ModelSession session, Request request) throws Exception {
-        if (cvmCache == null || !cvmCache.validFor(session)) {
-            CVMGibbsModel model = CVMGibbsModel.of(
-                    session.systemId.elements(), session.systemId.structure(),
-                    session.systemId.model(), session.cecEntry, request.progressSink);
-            cvmCache = new CvmCache(session, model);
-        }
-
-        CVMGibbsModel model = cvmCache.model();
-        double T = request.temperature;
-        double[] x = request.composition;
-
-        CvmNewtonSolver.Result eq;
-        if (cvmCache.hasResultFor(T, x)) {
-            emit(request.progressSink, "  [Model] Reusing cached equilibrium state for these parameters.");
-            eq = cvmCache.lastResult;
-        } else {
-            emit(request.progressSink, String.format(
-                    "\n  [Model] Parameters updated: T = %.1f K, x = %s", T, Arrays.toString(x)));
-            emit(request.progressSink, "  [Model] Initiating internal minimization (Newton-Raphson loop)...");
-            eq = new CvmNewtonSolver(model).solve(
-                    T, x, 1e-5, request.progressSink(), request.eventSink());
-            emit(request.progressSink, eq.converged()
-                    ? "  [Model] \u2713 Minimization converged in " + eq.iterations() + " iterations."
-                    : "  [Model] \u26a0 Minimization FAILED to converge.");
-            cvmCache.store(T, x, eq);
-        }
-
-        CVMGibbsModel.State state = eq.state();
-
-        if (!eq.converged()) {
-            emit(request.progressSink, String.format(
-                    "  [WARNING] CVM minimization did NOT converge at T=%.1f K, x=%s "
-                    + "(%d iterations, final ||grad G||=%.3e). Results are unreliable.",
-                    T, Arrays.toString(x), eq.iterations(), eq.finalGradientNorm()));
-            LOG.warning(String.format("CVM non-convergence at T=%.1f K, x=%s: %d iters, gradNorm=%.3e",
-                    T, Arrays.toString(x), eq.iterations(), eq.finalGradientNorm()));
-        }
-
-        // Mixing quantities (Gm/Hm/Sm), not the pure-element-anchored
-        // absolutes (calG/calH/calS): these feed ThermodynamicResult, which
-        // the CLI/GUI/JSON API report and which CLAUDE.md's documented
-        // verification values (e.g. G = -3480.5209063901 for Nb-Ti) are
-        // anchored to. Switching to absolute here would change every reported
-        // energy without changing any physics.
-        double g = Double.NaN, h = Double.NaN, s = Double.NaN;
-        switch (request.property) {
-            case GIBBS_ENERGY -> {
-                g = state.gm();
-                h = state.hm();
-                s = state.sm();
-            }
-            case ENTHALPY -> h = state.hm();
-            case ENTROPY -> s = state.sm();
-        }
-
-        ThermodynamicResult result = new ThermodynamicResult(
-                T, x, g, h, s,
-                Double.NaN, // stdEnthalpy
-                Double.NaN, // heatCapacity
-                state.cfs(),
-                null, // avgCFs
-                null, // stdCFs
-                request.property());
-
-        return result
-                .withConvergence(eq.converged(), eq.iterations(), eq.finalGradientNorm())
-                .withSro(computeSro(model, state, x, request.progressSink))
-                .withTetrahedronSro(computeTetrahedronSro(state, request.progressSink));
-    }
-
-    /**
-     * Cowley-Warren SRO parameters at the converged point (Jindal &amp; Lele
-     * 2025, Eq. 40), read off the state that already holds the cluster
-     * probabilities. Returns null if the calculation fails outright — SRO is
-     * supplementary, so an unsupported geometry must not fail the whole
-     * calculation; individual unsupported shells are already skipped by
-     * {@link CVMGibbsModel.State#pairSroByShell()}.
-     */
-    private Map<String, List<CVMGibbsModel.PairSro>> computeSro(
-            CVMGibbsModel model, CVMGibbsModel.State state, double[] x, Consumer<String> sink) {
-        try {
-            return state.pairSroByShell();
-        } catch (RuntimeException e) {
-            emit(sink, "  [SRO] not computed: " + e.getMessage());
-            return null;
-        }
-    }
-
-    /**
-     * Quaternary tetrahedron CVCF CF names ({@code v4ABCD1/2/3} for the
-     * standard 4-component BCC_A2/T basis) -- the three site-to-species
-     * orbits of the maximal cluster, each a single {@code product(...)}-type
-     * probability (see {@link CVMGibbsModel.State#quaternaryTetrahedronSro}).
-     */
-    private static final java.util.regex.Pattern QUATERNARY_TETRAHEDRON_CF =
-            java.util.regex.Pattern.compile("^v4[A-Z]{4}\\d+$");
-
-    /**
-     * Cowley-Warren quaternary tetrahedron SRO (Eq. 41) for every quaternary
-     * tetrahedron CF this basis defines, keyed by CF name. Returns null for
-     * anything other than a genuine 4-component system, or if none of its CF
-     * names match the quaternary tetrahedron pattern -- this is supplementary,
-     * like pair SRO, so an unsupported geometry must not fail the calculation.
-     */
-    private Map<String, CVMGibbsModel.TetrahedronSro> computeTetrahedronSro(
-            CVMGibbsModel.State state, Consumer<String> sink) {
-        if (state.model().numComponents() != 4) {
-            return null;
-        }
-        try {
-            Map<String, CVMGibbsModel.TetrahedronSro> out = new LinkedHashMap<>();
-            for (String name : state.model().geometry().basis.cfNames) {
-                if (QUATERNARY_TETRAHEDRON_CF.matcher(name).matches()) {
-                    out.put(name, state.quaternaryTetrahedronSro(name));
-                }
-            }
-            return out.isEmpty() ? null : out;
-        } catch (RuntimeException e) {
-            emit(sink, "  [Tetrahedron SRO] not computed: " + e.getMessage());
-            return null;
-        }
-    }
-
     // ── MCS Engine ────────────────────────────────────────────────────────────
 
-    private ThermodynamicResult runMcs(ModelSession session, Request request) throws Exception {
+    private StepOutput runMcs(ModelSession session, Request request) throws Exception {
         // Route debug output to the GUI progress sink
         MCSDebug.setSink(request.progressSink());
         try {
@@ -271,15 +135,13 @@ public class ThermodynamicWorkflow {
         }
     }
 
-    private ThermodynamicResult runMcsInternal(ModelSession session, Request request) throws Exception {
+    private synchronized McsCache getOrBuildMcsCache(ModelSession session, Request request) throws Exception {
         int L = request.mcsL;
-
         if (mcsCache == null || !mcsCache.geoValidFor(session, L)) {
             emit(request.progressSink, String.format("  [MCS Geometry] rebuilding for L=%d...", L));
-            MCSGeometry geo = MCSGeometry.build(session, L, request.progressSink());
+            MCSGeometry geo = pipeline.geometryProvider().build(session, L, request.progressSink());
             mcsCache = new McsCache(session, L, geo, Double.NaN, null);
         }
-
         if (mcsCache.runner() == null || !mcsCache.runnerValidFor(session, L, request.temperature)) {
             emit(request.progressSink,
                     String.format("  [MCS Model] evaluating ECIs at T=%.1f K...", request.temperature));
@@ -289,31 +151,47 @@ public class ThermodynamicWorkflow {
             emit(request.progressSink, String.format("  [MCS Model] reusing cached model (T=%.1f K, L=%d)",
                     request.temperature, L));
         }
+        return mcsCache;
+    }
+
+    private StepOutput runMcsInternal(ModelSession session, Request request) throws Exception {
+        McsCache cache = getOrBuildMcsCache(session, request);
 
         if (request.eventSink() != null) {
             request.eventSink()
                     .accept(new org.ce.model.ProgressEvent.EngineStart("MCS", request.mcsNEquil() + request.mcsNAvg()));
         }
 
-        MCResult r = mcsCache.runner().run(
-                request.composition(),
-                request.mcsNEquil(),
-                request.mcsNAvg(),
-                System.currentTimeMillis(),
-                request.progressSink(),
-                mcUpdate -> {
-                    if (request.eventSink() != null) {
-                        request.eventSink().accept(new org.ce.model.ProgressEvent.McSweep(
-                                mcUpdate.getStep(),
-                                request.mcsNEquil() + request.mcsNAvg(),
-                                mcUpdate.getE_total() / mcsCache.geo().nSites(),
-                                mcUpdate.getAcceptanceRate(),
-                                mcUpdate.getPhase() == org.ce.model.mcs.MetropolisMC.MCSUpdate.Phase.EQUILIBRATION,
-                                mcUpdate.getCfs()));
-                    }
-                },
-                () -> false // cancellationCheck
-        ).result;
+        boolean deterministic = request.mcsSeed() != null;
+        long seed = deterministic ? request.mcsSeed() : System.currentTimeMillis();
+
+        McSimulationEngine.SimulationOutput output = pipeline.simulationEngine().run(
+                cache.runner(),
+                new McSimulationEngine.SimulationSpec(
+                        request.composition(),
+                        request.mcsNEquil(),
+                        request.mcsNAvg(),
+                        seed,
+                        deterministic,
+                        request.initialConfig(),
+                        request.progressSink(),
+                        mcUpdate -> {
+                            if (request.eventSink() != null) {
+                                request.eventSink().accept(new org.ce.model.ProgressEvent.McSweep(
+                                        mcUpdate.getStep(),
+                                        request.mcsNEquil() + request.mcsNAvg(),
+                                        mcUpdate.getE_total() / cache.geo().nSites(),
+                                        mcUpdate.getAcceptanceRate(),
+                                        mcUpdate.getPhase() == org.ce.model.mcs.MetropolisMC.MCSUpdate.Phase.EQUILIBRATION,
+                                        mcUpdate.getCfs()));
+                            }
+                        },
+                        () -> Thread.currentThread().isInterrupted()));
+        MCResult r = output.result();
+
+        TimeSeriesAnalyzer.StatsSummary stats = pipeline.statsAnalyzer().analyze(r, PhysicsConstants.R_GAS);
+        ObservableExtractor.StructuralObservables obs =
+                pipeline.observableExtractor().extract(cache.geo(), r, output.finalConfig());
 
         // ── MCS-DBG: MCResult → ThermodynamicResult mapping ──
         if (MCSDebug.ENABLED) {
@@ -324,18 +202,21 @@ public class ThermodynamicWorkflow {
             MCSDebug.vector("FLOW", "MCResult.avgCFs → ThermodynamicResult.avgCFs", r.getAvgCFs());
         }
 
-        return new ThermodynamicResult(
+        ThermodynamicResult res = new ThermodynamicResult(
                 request.temperature(),
                 request.composition(),
-                Double.NaN, // G not directly available in single-point MCS
-                r.getHmixPerSite(),  // ⟨Hmix⟩/site = Σ eci·⟨vCvcf⟩, matches CVM calH()
-                Double.NaN, // S not directly available
-                Double.NaN, // stdEnthalpy (σ) - not in MCResult
-                Double.NaN, // heatCapacity - requires FSS
-                null, // optimizedCFs
+                Double.NaN, // G requires Thermodynamic Integration (Phase 2)
+                r.getHmixPerSite(),
+                Double.NaN, // S requires Thermodynamic Integration (Phase 2)
+                stats.stdHmixPerSite(),
+                stats.heatCapacity(),
+                null,
                 r.getAvgCFs(),
-                null, // stdCFs
+                stats.stdCFs(),
                 request.property());
+        if (obs.pairSro() != null) res.withSro(obs.pairSro());
+        if (obs.tetrahedronSro() != null) res.withTetrahedronSro(obs.tetrahedronSro());
+        return new StepOutput(res, output.finalConfig());
     }
 
     private void printResultSummary(Consumer<String> sink, double T, double[] x, ThermodynamicResult r) {

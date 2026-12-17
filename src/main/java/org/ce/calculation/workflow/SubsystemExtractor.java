@@ -1,6 +1,6 @@
 package org.ce.calculation.workflow;
 
-import org.ce.model.cvm.CvCfBasis;
+import org.ce.model.cluster.CvCfBasis;
 import org.ce.model.hamiltonian.CECEntry;
 
 import java.util.ArrayList;
