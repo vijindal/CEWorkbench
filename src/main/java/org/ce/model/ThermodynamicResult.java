@@ -98,6 +98,25 @@ public class ThermodynamicResult {
         return this;
     }
 
+    /** Per-species BCC B2 Bragg-Williams order parameters |x_c(alpha) - x_c(beta)|. */
+    public double[] b2Lro;
+
+    /** Attaches B2 LRO parameters and returns {@code this} for chaining. */
+    public ThermodynamicResult withB2Lro(double[] b2Lro) {
+        this.b2Lro = b2Lro;
+        return this;
+    }
+
+    /** Per-species 1NN connected-component cluster size distributions. */
+    public java.util.Map<Integer, org.ce.model.mcs.ClusterAnalyzer.ClusterDistribution> clusterDistributions;
+
+    /** Attaches 1NN cluster size distributions and returns {@code this} for chaining. */
+    public ThermodynamicResult withClusterDistributions(
+            java.util.Map<Integer, org.ce.model.mcs.ClusterAnalyzer.ClusterDistribution> clusterDistributions) {
+        this.clusterDistributions = clusterDistributions;
+        return this;
+    }
+
     /**
      * Whether the underlying minimization converged. {@code null} when the engine
      * doesn't report it (MCS). A {@code false} value means the numbers above came

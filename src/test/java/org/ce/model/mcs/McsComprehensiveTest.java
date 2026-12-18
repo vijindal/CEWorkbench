@@ -355,6 +355,8 @@ class McsComprehensiveTest {
             assertTrue(Double.isFinite(r.entropy), "Integrated S must be finite");
             assertTrue(Double.isFinite(r.enthalpy), "H must be finite");
             assertNotNull(r.sro, "SRO must be attached");
+            assertNotNull(r.b2Lro, "B2 LRO must be attached");
+            assertNotNull(r.clusterDistributions, "1NN cluster distributions must be attached");
         }
     }
 }

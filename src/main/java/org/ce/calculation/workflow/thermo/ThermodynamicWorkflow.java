@@ -283,6 +283,8 @@ public class ThermodynamicWorkflow {
                 property);
         if (obs.pairSro() != null) res.withSro(obs.pairSro());
         if (obs.tetrahedronSro() != null) res.withTetrahedronSro(obs.tetrahedronSro());
+        if (obs.b2Lro() != null) res.withB2Lro(obs.b2Lro());
+        if (obs.clusterDistributions() != null) res.withClusterDistributions(obs.clusterDistributions());
         return res;
     }
 

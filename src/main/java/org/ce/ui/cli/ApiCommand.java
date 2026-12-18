@@ -346,6 +346,23 @@ public final class ApiCommand {
                 }
             });
         }
+        if (r.b2Lro != null && r.b2Lro.length > 0) {
+            ObjectNode lroNode = p.putObject("b2Lro");
+            for (int c = 0; c < r.b2Lro.length && c < order.size(); c++) {
+                lroNode.put(order.get(c), r.b2Lro[c]);
+            }
+        }
+        if (r.clusterDistributions != null && !r.clusterDistributions.isEmpty()) {
+            ObjectNode clNode = p.putObject("clusters1NN");
+            r.clusterDistributions.forEach((c, dist) -> {
+                if (c < order.size()) {
+                    ObjectNode e = clNode.putObject(order.get(c));
+                    e.put("clusterCount", dist.clusterCount());
+                    e.put("largestClusterSize", dist.largestClusterSize());
+                    e.put("totalAtoms", dist.totalSoluteAtoms());
+                }
+            });
+        }
         return p;
     }
 

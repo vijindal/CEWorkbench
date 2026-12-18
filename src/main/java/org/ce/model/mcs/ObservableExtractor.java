@@ -15,7 +15,15 @@ public interface ObservableExtractor {
 
     record StructuralObservables(
             Map<String, List<PairSro>> pairSro,
-            Map<String, TetrahedronSro> tetrahedronSro) {}
+            Map<String, TetrahedronSro> tetrahedronSro,
+            double[] b2Lro,
+            Map<Integer, ClusterAnalyzer.ClusterDistribution> clusterDistributions) {
+        public StructuralObservables(
+                Map<String, List<PairSro>> pairSro,
+                Map<String, TetrahedronSro> tetrahedronSro) {
+            this(pairSro, tetrahedronSro, null, null);
+        }
+    }
 
     /** No-op extractor used when structural post-processing is not requested. */
     ObservableExtractor NONE = (geo, result, finalConfig) -> new StructuralObservables(null, null);

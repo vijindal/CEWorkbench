@@ -68,7 +68,15 @@ public final class PairSroExtractor implements ObservableExtractor {
             }
             out.put(label, pairs);
         }
-        return new StructuralObservables(out, null);
+
+        double[] b2Lro = ClusterAnalyzer.b2OrderParameters(geo, finalConfig);
+        Map<Integer, ClusterAnalyzer.ClusterDistribution> clusters = new LinkedHashMap<>();
+        for (int c = 0; c < K; c++) {
+            if (x[c] > 0.0) {
+                clusters.put(c, ClusterAnalyzer.analyze1nnClusters(geo, finalConfig, c));
+            }
+        }
+        return new StructuralObservables(out, null, b2Lro, clusters);
     }
 
     static double minImageDistSq(MCSGeometry geo, Embeddings.Embedding emb) {

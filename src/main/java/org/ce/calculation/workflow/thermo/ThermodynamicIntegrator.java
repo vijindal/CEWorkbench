@@ -82,6 +82,8 @@ public final class ThermodynamicIntegrator {
                 r.stdEnthalpy, r.heatCapacity, r.optimizedCFs, r.avgCFs, r.stdCFs, r.requestedProp);
         if (r.sro != null) copy.withSro(r.sro);
         if (r.tetrahedronSro != null) copy.withTetrahedronSro(r.tetrahedronSro);
+        if (r.b2Lro != null) copy.withB2Lro(r.b2Lro);
+        if (r.clusterDistributions != null) copy.withClusterDistributions(r.clusterDistributions);
         if (r.converged != null) copy.withConvergence(r.converged, r.iterations, r.finalGradientNorm);
         return copy;
     }
