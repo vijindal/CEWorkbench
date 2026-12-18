@@ -404,12 +404,13 @@ public final class ApiCommand {
         int nEquil = n.hasNonNull("nEquil") ? n.get("nEquil").asInt() : CalculationService.McsParams.DEFAULT.nEquil();
         int nAvg   = n.hasNonNull("nAvg")   ? n.get("nAvg").asInt()   : CalculationService.McsParams.DEFAULT.nAvg();
         Long seed  = n.hasNonNull("seed")   ? n.get("seed").asLong()  : null;
+        boolean remc = n.hasNonNull("replicaExchange") && n.get("replicaExchange").asBoolean();
 
         if (L < 1) throw new ApiError("INVALID_CONDITIONS", "mcsParams.L must be >= 1 (got " + L + ").");
         if (nEquil < 0) throw new ApiError("INVALID_CONDITIONS", "mcsParams.nEquil must be >= 0 (got " + nEquil + ").");
         if (nAvg < 1) throw new ApiError("INVALID_CONDITIONS", "mcsParams.nAvg must be >= 1 (got " + nAvg + ").");
 
-        return new CalculationService.McsParams(L, nEquil, nAvg, seed);
+        return new CalculationService.McsParams(L, nEquil, nAvg, seed, remc);
     }
 
     /** Accepts a scalar (fixed) or {"start":..,"end":..,"step":..} object. */

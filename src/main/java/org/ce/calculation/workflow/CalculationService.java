@@ -40,9 +40,10 @@ public class CalculationService {
     }
 
     /** Algorithm parameters for the MCS engine. Not physical conditions. */
-    public record McsParams(int L, int nEquil, int nAvg, Long seed) {
-        public static final McsParams DEFAULT = new McsParams(4, 1000, 2000, null);
-        public McsParams(int L, int nEquil, int nAvg) { this(L, nEquil, nAvg, null); }
+    public record McsParams(int L, int nEquil, int nAvg, Long seed, boolean replicaExchange) {
+        public static final McsParams DEFAULT = new McsParams(4, 1000, 2000, null, false);
+        public McsParams(int L, int nEquil, int nAvg) { this(L, nEquil, nAvg, null, false); }
+        public McsParams(int L, int nEquil, int nAvg, Long seed) { this(L, nEquil, nAvg, seed, false); }
     }
 
     /** Single calculation point — the named entry point external callers use directly. */
@@ -59,10 +60,32 @@ public class CalculationService {
         return calculate(session, conditions, property, McsParams.DEFAULT, textSink, eventSink);
     }
 
-    /** Conditions scan — one call, returns every point (warm-starting and TI for T-scans). */
+    /** Conditions scan — one call, returns every point (warm-starting or REMC, plus TI for T-scans). */
     public List<ThermodynamicResult> calculateScan(ModelSession session, ConditionsScan scan, Property property,
             McsParams mcsParams, Consumer<String> textSink, Consumer<ProgressEvent> eventSink) throws Exception {
         scan.validateAgainst(session.elements()); // fail-fast before running anything
+
+        if (mcsParams.replicaExchange() && scan.pointCount() >= 2) {
+            double[] firstX = scan.pointAt(0).resolveComposition(session.elements());
+            boolean sameComp = true;
+            double[] temps = new double[scan.pointCount()];
+            temps[0] = scan.pointAt(0).temperature();
+            for (int i = 1; i < scan.pointCount(); i++) {
+                Conditions c = scan.pointAt(i);
+                temps[i] = c.temperature();
+                if (!Arrays.equals(firstX, c.resolveComposition(session.elements()))) {
+                    sameComp = false;
+                    break;
+                }
+            }
+            if (sameComp) {
+                List<ThermodynamicResult> remcOut = thermoWorkflow.runTemperatureScanRemc(
+                        session, temps, firstX, property,
+                        mcsParams.L(), mcsParams.nEquil(), mcsParams.nAvg(), mcsParams.seed(), textSink);
+                return ThermodynamicIntegrator.integrateTemperatureScan(remcOut);
+            }
+        }
+
         List<ThermodynamicResult> out = new ArrayList<>();
         LatticeConfig prevConfig = null;
         double[] prevX = null;

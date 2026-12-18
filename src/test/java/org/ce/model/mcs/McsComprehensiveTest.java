@@ -4,6 +4,8 @@ import org.ce.CEWorkbenchContext;
 import org.ce.calculation.CalculationDescriptor.ModelSpecifications;
 import org.ce.calculation.CalculationDescriptor.Property;
 import org.ce.calculation.Conditions;
+import org.ce.calculation.ConditionsScan;
+import org.ce.calculation.Range;
 import org.ce.calculation.workflow.CalculationService;
 import org.ce.model.ModelSession;
 import org.ce.model.ModelSession.EngineConfig;
@@ -305,5 +307,54 @@ class McsComprehensiveTest {
         var obs = PairSroExtractor.INSTANCE.extract(geo, null, new LatticeConfig(mixed, K));
         assertEquals(obs.pairSro().get("1NN").get(0).probability, vMix[basis.indexOfCf("v21AB")], 1e-9, "v21AB vs 1NN SRO");
         assertEquals(obs.pairSro().get("2NN").get(0).probability, vMix[basis.indexOfCf("v22AB")], 1e-9, "v22AB vs 2NN SRO");
+
+        // 6. B2 Bragg-Williams LRO on Pure A-B B2 vs mixed K=4
+        double[] etaB2 = ClusterAnalyzer.b2OrderParameters(geo, new LatticeConfig(b2, K));
+        assertEquals(1.0, etaB2[0], 1e-9, "B2 LRO for A");
+        assertEquals(1.0, etaB2[1], 1e-9, "B2 LRO for B");
+        assertEquals(0.0, etaB2[2], 1e-9, "B2 LRO for C");
+        assertEquals(0.0, etaB2[3], 1e-9, "B2 LRO for D");
+    }
+
+    @Test
+    void replicaExchangeQuaternaryOrdersSmoothlyAcrossTemperatureLadder() throws Exception {
+        Workspace ws = new Workspace();
+        ModelSession session = new ModelSession.Builder(new DataStore.HamiltonianStore(ws))
+                .build(new SystemId("Al-Nb-Ti-V", "BCC_A2", "T"), EngineConfig.MCS, null);
+        MCSGeometry geo = MCSGeometry.build(session, 4, null);
+        ReplicaExchangeEngine remc = new ReplicaExchangeEngine(geo);
+
+        double[] temps = {800.0, 1200.0, 1600.0, 2000.0};
+        double[] comp = {0.25, 0.25, 0.25, 0.25};
+        ReplicaExchangeEngine.RemcResult res = remc.run(session, temps, comp, 40, 60, 2, 123L, () -> false);
+
+        assertEquals(temps.length, res.replicas().size());
+        assertTrue(res.swapAcceptanceRate() > 0.0, "Expected positive replica swap rate, got " + res.swapAcceptanceRate());
+        double hLow = res.replicas().get(0).result().getHmixPerSite();
+        double hHigh = res.replicas().get(temps.length - 1).result().getHmixPerSite();
+        assertTrue(Double.isFinite(hLow) && Double.isFinite(hHigh));
+        assertTrue(hLow <= hHigh + 100.0, "Low-T enthalpy should be <= High-T enthalpy: " + hLow + " vs " + hHigh);
+    }
+
+    @Test
+    void calculationServiceRemcTemperatureScanIntegratesThermodynamics() throws Exception {
+        CEWorkbenchContext ctx = new CEWorkbenchContext();
+        ModelSession session = ctx.getCalculationService().getOrBuildSession(
+                new ModelSpecifications("Nb-Ti", "BCC_A2", "T", EngineConfig.MCS), null);
+        ConditionsScan scan = new ConditionsScan(
+                new Range(800.0, 1600.0, 400.0),
+                Map.of("Ti", Range.fixed(0.5)));
+        List<ThermodynamicResult> results = ctx.getCalculationService().calculateScan(
+                session, scan, Property.GIBBS_ENERGY,
+                new CalculationService.McsParams(4, 100, 150, 7L, true),
+                null, null);
+
+        assertEquals(3, results.size());
+        for (ThermodynamicResult r : results) {
+            assertTrue(Double.isFinite(r.gibbsEnergy), "Integrated G must be finite");
+            assertTrue(Double.isFinite(r.entropy), "Integrated S must be finite");
+            assertTrue(Double.isFinite(r.enthalpy), "H must be finite");
+            assertNotNull(r.sro, "SRO must be attached");
+        }
     }
 }

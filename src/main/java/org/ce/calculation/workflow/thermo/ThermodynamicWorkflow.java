@@ -14,9 +14,12 @@ import org.ce.model.mcs.McSimulationEngine;
 import org.ce.model.mcs.McsGeometryProvider;
 import org.ce.model.mcs.ObservableExtractor;
 import org.ce.model.mcs.PairSroExtractor;
+import org.ce.model.mcs.ReplicaExchangeEngine;
 import org.ce.model.mcs.MetropolisMC.MCResult;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -187,13 +190,77 @@ public class ThermodynamicWorkflow {
                             }
                         },
                         () -> Thread.currentThread().isInterrupted()));
-        MCResult r = output.result();
+        ThermodynamicResult res = buildThermodynamicResult(
+                cache.geo(), request.temperature(), request.composition(), request.property(), output);
+        return new StepOutput(res, output.finalConfig());
+    }
 
+    /**
+     * Runs Parallel Tempering (REMC) across a constant-composition temperature ladder
+     * and returns results in the exact order of {@code temperatures}.
+     */
+    public List<ThermodynamicResult> runTemperatureScanRemc(
+            ModelSession session,
+            double[] temperatures,
+            double[] composition,
+            Property property,
+            int L,
+            int nEquil,
+            int nAvg,
+            Long seed,
+            Consumer<String> textSink) throws Exception {
+
+        if (temperatures == null || temperatures.length < 2) {
+            throw new IllegalArgumentException("REMC scan requires at least 2 temperatures");
+        }
+        McsCache cache = getOrBuildMcsCache(session, new Request(
+                temperatures[0], composition, property, textSink, null, L, nEquil, nAvg, seed, null));
+        int sweepsPerExchange = 5;
+        int nEquilRounds = Math.max(1, nEquil / sweepsPerExchange);
+        int nAvgRounds = Math.max(1, nAvg / sweepsPerExchange);
+        long actualSeed = seed != null ? seed : System.currentTimeMillis();
+
+        ReplicaExchangeEngine remc = new ReplicaExchangeEngine(cache.geo());
+        ReplicaExchangeEngine.RemcResult remcOut = remc.run(
+                session, temperatures, composition, nEquilRounds, nAvgRounds, sweepsPerExchange,
+                actualSeed, () -> Thread.currentThread().isInterrupted());
+
+        emit(textSink, String.format("  [REMC] %d replicas, swap acceptance = %.2f%%",
+                temperatures.length, 100.0 * remcOut.swapAcceptanceRate()));
+
+        List<ThermodynamicResult> sortedResults = new ArrayList<>(remcOut.replicas().size());
+        for (McSimulationEngine.SimulationOutput out : remcOut.replicas()) {
+            sortedResults.add(buildThermodynamicResult(
+                    cache.geo(), out.result().getTemperature(), composition, property, out));
+        }
+
+        // Map back to caller's temperature order (e.g. descending or ascending scan)
+        List<ThermodynamicResult> ordered = new ArrayList<>(temperatures.length);
+        boolean[] used = new boolean[sortedResults.size()];
+        for (double targetT : temperatures) {
+            for (int j = 0; j < sortedResults.size(); j++) {
+                if (!used[j] && Math.abs(sortedResults.get(j).temperature - targetT) < 1e-9) {
+                    used[j] = true;
+                    ordered.add(sortedResults.get(j));
+                    break;
+                }
+            }
+        }
+        return ordered;
+    }
+
+    private ThermodynamicResult buildThermodynamicResult(
+            MCSGeometry geo,
+            double temperature,
+            double[] composition,
+            Property property,
+            McSimulationEngine.SimulationOutput output) {
+
+        MCResult r = output.result();
         TimeSeriesAnalyzer.StatsSummary stats = pipeline.statsAnalyzer().analyze(r, PhysicsConstants.R_GAS);
         ObservableExtractor.StructuralObservables obs =
-                pipeline.observableExtractor().extract(cache.geo(), r, output.finalConfig());
+                pipeline.observableExtractor().extract(geo, r, output.finalConfig());
 
-        // ── MCS-DBG: MCResult → ThermodynamicResult mapping ──
         if (MCSDebug.ENABLED) {
             MCSDebug.separator("MCResult → ThermodynamicResult MAPPING");
             MCSDebug.log("FLOW", "MCResult.hmixPerSite   = %.10f  → ThermodynamicResult.enthalpy", r.getHmixPerSite());
@@ -203,20 +270,20 @@ public class ThermodynamicWorkflow {
         }
 
         ThermodynamicResult res = new ThermodynamicResult(
-                request.temperature(),
-                request.composition(),
-                Double.NaN, // G requires Thermodynamic Integration (Phase 2)
+                temperature,
+                composition,
+                Double.NaN, // G requires Thermodynamic Integration
                 r.getHmixPerSite(),
-                Double.NaN, // S requires Thermodynamic Integration (Phase 2)
+                Double.NaN, // S requires Thermodynamic Integration
                 stats.stdHmixPerSite(),
                 stats.heatCapacity(),
                 null,
                 r.getAvgCFs(),
                 stats.stdCFs(),
-                request.property());
+                property);
         if (obs.pairSro() != null) res.withSro(obs.pairSro());
         if (obs.tetrahedronSro() != null) res.withTetrahedronSro(obs.tetrahedronSro());
-        return new StepOutput(res, output.finalConfig());
+        return res;
     }
 
     private void printResultSummary(Consumer<String> sink, double T, double[] x, ThermodynamicResult r) {
