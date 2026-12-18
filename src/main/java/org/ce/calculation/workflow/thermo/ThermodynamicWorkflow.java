@@ -300,7 +300,12 @@ public class ThermodynamicWorkflow {
         if (obs.tetrahedronSro() != null) res.withTetrahedronSro(obs.tetrahedronSro());
         if (obs.b2Lro() != null) res.withB2Lro(obs.b2Lro());
         if (obs.clusterDistributions() != null) res.withClusterDistributions(obs.clusterDistributions());
+        if (output.finalConfig() != null) res.withFinalConfig(output.finalConfig());
         return res;
+    }
+
+    public MCSGeometry getCachedGeometry() {
+        return mcsCache != null ? mcsCache.geo() : null;
     }
 
     private void printResultSummary(Consumer<String> sink, double T, double[] x, ThermodynamicResult r) {

@@ -197,4 +197,8 @@ public class CalculationService {
     }
 
     public synchronized ModelSession getLastCachedSession() { return cachedSession; }
+
+    public org.ce.model.mcs.MCSGeometry getCachedMcsGeometry() {
+        return thermoWorkflow.getCachedGeometry();
+    }
 }

@@ -117,6 +117,15 @@ public class ThermodynamicResult {
         return this;
     }
 
+    /** Equilibrated final supercell configuration (MCS only). */
+    public org.ce.model.mcs.LatticeConfig finalConfig;
+
+    /** Attaches the final supercell configuration and returns {@code this} for chaining. */
+    public ThermodynamicResult withFinalConfig(org.ce.model.mcs.LatticeConfig finalConfig) {
+        this.finalConfig = finalConfig;
+        return this;
+    }
+
     /**
      * Whether the underlying minimization converged. {@code null} when the engine
      * doesn't report it (MCS). A {@code false} value means the numbers above came

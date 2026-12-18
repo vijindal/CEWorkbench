@@ -359,6 +359,10 @@ class McsComprehensiveTest {
             assertEquals(r.avgCFs[2], r.sro.get("2NN").get(0).probability, 1e-12, "2NN SRO must use ensemble avg v22AB");
             assertNotNull(r.b2Lro, "B2 LRO must be attached");
             assertNotNull(r.clusterDistributions, "1NN cluster distributions must be attached");
+            assertNotNull(r.finalConfig, "Final supercell config must be attached");
+            String xyz = SupercellSnapshotExporter.toXyz(
+                    ctx.getCalculationService().getCachedMcsGeometry(), r.finalConfig, List.of("Nb", "Ti"), 3.3);
+            assertTrue(xyz.startsWith("128\n"), "Extended XYZ must start with atom count 128");
         }
     }
 }

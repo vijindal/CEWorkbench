@@ -277,6 +277,17 @@ public final class ApiCommand {
                 service.calculateScan(session, scan, property, mcsParams, null, stderrProgressSink());
 
         // ── Response ──────────────────────────────────────────────────────────
+        String snapshotDir = (req.hasNonNull("mcsParams") && req.get("mcsParams").hasNonNull("snapshotDir"))
+                ? req.get("mcsParams").get("snapshotDir").asText() : null;
+        double a0 = (req.hasNonNull("mcsParams") && req.get("mcsParams").hasNonNull("latticeParam"))
+                ? req.get("mcsParams").get("latticeParam").asDouble() : 3.2;
+        org.ce.model.mcs.MCSGeometry geo = (snapshotDir != null) ? service.getCachedMcsGeometry() : null;
+        java.nio.file.Path snapDirPath = null;
+        if (snapshotDir != null && geo != null) {
+            snapDirPath = java.nio.file.Path.of(snapshotDir);
+            java.nio.file.Files.createDirectories(snapDirPath);
+        }
+
         ObjectNode out = OUT.createObjectNode();
         out.put("ok", true);
         out.set("system", sys.toJson());
@@ -285,7 +296,18 @@ public final class ApiCommand {
         out.put("calculation", property.name());
 
         ArrayNode arr = out.putArray("points");
-        for (ThermodynamicResult r : points) arr.add(pointToJson(r, sys, session));
+        for (ThermodynamicResult r : points) {
+            ObjectNode pt = pointToJson(r, sys, session);
+            if (snapDirPath != null && r.finalConfig != null) {
+                String fname = String.format(java.util.Locale.US, "%s_T%.0f.xyz",
+                        sys.elementsRaw, r.temperature);
+                java.nio.file.Path fpath = snapDirPath.resolve(fname);
+                java.nio.file.Files.writeString(fpath,
+                        org.ce.model.mcs.SupercellSnapshotExporter.toXyz(geo, r.finalConfig, sys.elements, a0));
+                pt.put("snapshotFile", fpath.toString());
+            }
+            arr.add(pt);
+        }
         return out;
     }
 
