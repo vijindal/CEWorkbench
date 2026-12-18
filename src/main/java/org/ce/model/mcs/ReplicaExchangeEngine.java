@@ -2,6 +2,7 @@ package org.ce.model.mcs;
 
 import org.ce.model.ModelSession;
 import org.ce.model.PhysicsConstants;
+import org.ce.model.ProgressEvent;
 import org.ce.model.mcs.MetropolisMC.MCResult;
 
 import java.util.ArrayList;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /**
  * Parallel Tempering / Replica Exchange Monte Carlo (REMC) across a ladder of
@@ -47,6 +49,20 @@ public final class ReplicaExchangeEngine {
             int sweepsPerExchange,
             long seed,
             BooleanSupplier cancellationCheck) {
+        return run(session, temperatures, composition, nEquilRounds, nAvgRounds,
+                sweepsPerExchange, seed, cancellationCheck, null);
+    }
+
+    public RemcResult run(
+            ModelSession session,
+            double[] temperatures,
+            double[] composition,
+            int nEquilRounds,
+            int nAvgRounds,
+            int sweepsPerExchange,
+            long seed,
+            BooleanSupplier cancellationCheck,
+            Consumer<ProgressEvent> eventSink) {
 
         if (temperatures == null || temperatures.length < 2) {
             throw new IllegalArgumentException("REMC requires at least 2 temperatures");
@@ -81,6 +97,10 @@ public final class ReplicaExchangeEngine {
         long swapAccepted = 0;
 
         int totalRounds = nEquilRounds + nAvgRounds;
+        if (eventSink != null) {
+            eventSink.accept(new ProgressEvent.EngineStart("REMC", totalRounds));
+        }
+        int reportStride = Math.max(1, totalRounds / 10);
         for (int round = 0; round < totalRounds; round++) {
             if (cancellationCheck != null && cancellationCheck.getAsBoolean()) {
                 throw new CancellationException("REMC cancelled at round " + round);
@@ -144,6 +164,12 @@ public final class ReplicaExchangeEngine {
                         sumCF[k][l] += vCvcf[l];
                     }
                 }
+            }
+
+            if (eventSink != null && ((round + 1) % reportStride == 0 || round + 1 == totalRounds)) {
+                double rate = swapAttempts > 0 ? (double) swapAccepted / swapAttempts : 0.0;
+                eventSink.accept(new ProgressEvent.McSweep(
+                        round + 1, totalRounds, Double.NaN, rate, round < nEquilRounds, null));
             }
         }
 

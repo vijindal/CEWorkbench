@@ -81,7 +81,8 @@ public class CalculationService {
             if (sameComp) {
                 List<ThermodynamicResult> remcOut = thermoWorkflow.runTemperatureScanRemc(
                         session, temps, firstX, property,
-                        mcsParams.L(), mcsParams.nEquil(), mcsParams.nAvg(), mcsParams.seed(), textSink);
+                        mcsParams.L(), mcsParams.nEquil(), mcsParams.nAvg(), mcsParams.seed(),
+                        textSink, eventSink);
                 return ThermodynamicIntegrator.integrateTemperatureScan(remcOut);
             }
         }

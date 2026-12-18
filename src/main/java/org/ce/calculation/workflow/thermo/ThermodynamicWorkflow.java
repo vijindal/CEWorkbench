@@ -209,6 +209,21 @@ public class ThermodynamicWorkflow {
             int nAvg,
             Long seed,
             Consumer<String> textSink) throws Exception {
+        return runTemperatureScanRemc(
+                session, temperatures, composition, property, L, nEquil, nAvg, seed, textSink, null);
+    }
+
+    public List<ThermodynamicResult> runTemperatureScanRemc(
+            ModelSession session,
+            double[] temperatures,
+            double[] composition,
+            Property property,
+            int L,
+            int nEquil,
+            int nAvg,
+            Long seed,
+            Consumer<String> textSink,
+            Consumer<org.ce.model.ProgressEvent> eventSink) throws Exception {
 
         if (temperatures == null || temperatures.length < 2) {
             throw new IllegalArgumentException("REMC scan requires at least 2 temperatures");
@@ -223,7 +238,7 @@ public class ThermodynamicWorkflow {
         ReplicaExchangeEngine remc = new ReplicaExchangeEngine(cache.geo());
         ReplicaExchangeEngine.RemcResult remcOut = remc.run(
                 session, temperatures, composition, nEquilRounds, nAvgRounds, sweepsPerExchange,
-                actualSeed, () -> Thread.currentThread().isInterrupted());
+                actualSeed, () -> Thread.currentThread().isInterrupted(), eventSink);
 
         emit(textSink, String.format("  [REMC] %d replicas, swap acceptance = %.2f%%",
                 temperatures.length, 100.0 * remcOut.swapAcceptanceRate()));

@@ -274,7 +274,7 @@ public final class ApiCommand {
 
         // ── Run ───────────────────────────────────────────────────────────────
         List<ThermodynamicResult> points =
-                service.calculateScan(session, scan, property, mcsParams, null, null);
+                service.calculateScan(session, scan, property, mcsParams, null, stderrProgressSink());
 
         // ── Response ──────────────────────────────────────────────────────────
         ObjectNode out = OUT.createObjectNode();
@@ -287,6 +287,32 @@ public final class ApiCommand {
         ArrayNode arr = out.putArray("points");
         for (ThermodynamicResult r : points) arr.add(pointToJson(r, sys, session));
         return out;
+    }
+
+    /** Throttled progress reporter on stderr so stdout remains pure JSON. */
+    private static java.util.function.Consumer<org.ce.model.ProgressEvent> stderrProgressSink() {
+        final String[] engineName = {"MCS"};
+        final int[] lastBucket = {-1};
+        final long[] lastMs = {0L};
+        return ev -> {
+            if (ev instanceof org.ce.model.ProgressEvent.EngineStart start) {
+                engineName[0] = start.engineType;
+                lastBucket[0] = -1;
+                lastMs[0] = System.currentTimeMillis();
+                System.err.printf("[%s] started (%d steps)%n", engineName[0], start.totalSteps);
+            } else if (ev instanceof org.ce.model.ProgressEvent.McSweep sw && sw.totalSteps > 0) {
+                int pct = (int) ((100L * sw.step) / sw.totalSteps);
+                int bucket = pct / 10;
+                long now = System.currentTimeMillis();
+                if (bucket > lastBucket[0] || sw.step == sw.totalSteps || now - lastMs[0] >= 10_000L) {
+                    lastBucket[0] = bucket;
+                    lastMs[0] = now;
+                    String phase = sw.equilibration ? "equil" : "avg";
+                    System.err.printf("[%s] %3d%% (%d/%d, %s, rate=%.3f)%n",
+                            engineName[0], pct, sw.step, sw.totalSteps, phase, sw.acceptanceRate);
+                }
+            }
+        };
     }
 
     /** Serializes one result; absent (NaN) quantities are omitted, never emitted as NaN. */
