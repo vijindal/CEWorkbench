@@ -48,8 +48,19 @@ public final class PairSroExtractor implements ObservableExtractor {
         int[] occ = finalConfig.getRawOcc();
 
         Map<String, List<PairSro>> out = new LinkedHashMap<>();
+        double[] avgCFs = (result != null) ? result.getAvgCFs() : null;
+        org.ce.model.cluster.CvCfBasis cvcf = (geo.basis instanceof org.ce.model.cluster.CvCfBasis b) ? b : null;
+
         for (int s = 0; s < shells.size(); s++) {
             String label = (s + 1) + "NN";
+            String cfPrefix = (s == 0) ? "v21" : (s == 1) ? "v22" : null;
+            List<PairSro> avgPairs = (cfPrefix != null && cvcf != null && avgCFs != null)
+                    ? fromCvcfAvg(cvcf, avgCFs, x, K, cfPrefix) : null;
+            if (avgPairs != null) {
+                out.put(label, avgPairs);
+                continue;
+            }
+
             List<Embeddings.Embedding> embs = shells.get(s).getValue();
             long[][] counts = new long[K][K];
             for (Embeddings.Embedding emb : embs) {
@@ -88,5 +99,26 @@ public final class PairSroExtractor implements ObservableExtractor {
         double dy = p1.getY() - p0.getY(); dy -= L * Math.rint(dy / L);
         double dz = p1.getZ() - p0.getZ(); dz -= L * Math.rint(dz / L);
         return dx * dx + dy * dy + dz * dz;
+    }
+
+    private static List<PairSro> fromCvcfAvg(
+            org.ce.model.cluster.CvCfBasis cvcf,
+            double[] avgCFs,
+            double[] x,
+            int K,
+            String prefix) {
+        List<PairSro> pairs = new ArrayList<>();
+        for (int i = 0; i < K; i++) {
+            for (int j = i + 1; j < K; j++) {
+                String name = prefix + (char) ('A' + i) + (char) ('A' + j);
+                int idx = cvcf.indexOfCf(name);
+                if (idx < 0 || idx >= avgCFs.length) return null;
+                double p = avgCFs[idx];
+                double ref = x[i] * x[j];
+                double alpha = (ref > 0.0) ? 1.0 - (p / ref) : Double.NaN;
+                pairs.add(new PairSro(i, j, p, ref, alpha));
+            }
+        }
+        return pairs;
     }
 }
