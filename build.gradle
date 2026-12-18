@@ -88,10 +88,3 @@ task runDebugCli(type: JavaExec) {
     ]
     args = ['all', 'Nb-Ti', 'BCC_A2', 'T_CVCF']
 }
-
-
-
-task runScratch(type: JavaExec) {
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = project.findProperty('scratchClass') ?: 'org.ce.scratch.RunComparison'
-}
