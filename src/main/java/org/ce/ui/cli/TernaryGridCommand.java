@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import org.ce.CEWorkbenchContext;
+import org.ce.ExpMcsContext;
 import org.ce.calculation.CalculationDescriptor.ModelSpecifications;
 import org.ce.calculation.CalculationDescriptor.Property;
 import org.ce.calculation.workflow.CalculationService;
@@ -74,7 +74,7 @@ public final class TernaryGridCommand {
 
     private TernaryGridCommand() {}
 
-    public static int run(CEWorkbenchContext appCtx, InputStream stdin) {
+    public static int run(ExpMcsContext appCtx, InputStream stdin) {
         return run(appCtx, stdin, false);
     }
 
@@ -86,7 +86,7 @@ public final class TernaryGridCommand {
      *        instead. An empty/missing stdin request also gets this payload
      *        (under the {@code "usage"} key) alongside its error.
      */
-    public static int run(CEWorkbenchContext appCtx, InputStream stdin, boolean helpRequested) {
+    public static int run(ExpMcsContext appCtx, InputStream stdin, boolean helpRequested) {
         final PrintStream realOut = System.out;
         final PrintStream errOut = new PrintStream(new FileOutputStream(FileDescriptor.err), true);
         System.setOut(errOut);
@@ -210,7 +210,7 @@ public final class TernaryGridCommand {
         return out;
     }
 
-    private static ObjectNode handle(CEWorkbenchContext appCtx, JsonNode req) throws Exception {
+    private static ObjectNode handle(ExpMcsContext appCtx, JsonNode req) throws Exception {
         JsonNode sys = req.get("system");
         if (sys == null || sys.isNull())
             throw new IllegalArgumentException("Request has no 'system' object.");

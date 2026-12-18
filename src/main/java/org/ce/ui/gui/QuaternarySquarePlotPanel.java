@@ -70,7 +70,7 @@ public class QuaternarySquarePlotPanel extends JPanel {
 
     private SwingWorker<File[], Integer> activeWorker = null;
 
-    public QuaternarySquarePlotPanel(org.ce.CEWorkbenchContext appCtx, WorkbenchContext context,
+    public QuaternarySquarePlotPanel(org.ce.ExpMcsContext appCtx, WorkbenchContext context,
                              Consumer<String> statusSink, Consumer<String> logSink,
                              java.util.function.BiConsumer<BufferedImage, BufferedImage> plotSink,
                              Consumer<String> plotErrorSink) {

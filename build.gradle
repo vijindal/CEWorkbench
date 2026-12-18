@@ -53,7 +53,7 @@ task runGui(type: JavaExec) {
     group = 'application'
     description = 'Launch the CE Workbench GUI'
     classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'org.ce.CEWorkbench'
+    mainClass = 'org.ce.ExpMcs'
     // Enable FINE-level logging via logging.properties at project root
     jvmArgs = ['-Djava.util.logging.config.file=logging.properties']
 }
@@ -62,7 +62,7 @@ task runGuiDebug(type: JavaExec) {
     group = 'application'
     description = 'Launch the CE Workbench GUI with CVM stage-by-stage debug dumps enabled'
     classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'org.ce.CEWorkbench'
+    mainClass = 'org.ce.ExpMcs'
     jvmArgs = [
         '-Djava.util.logging.config.file=logging.properties',
         '-Dcvm.debug=true'      // enables CVMDebugDump output at every stage

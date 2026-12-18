@@ -26,7 +26,7 @@ public class CECManagementPanel extends JPanel {
     private static final Color LABEL_FG  = new Color(0xCCCCCC);
     private static final Color ID_FG     = new Color(0x4EC9B0);   // teal
 
-    private final org.ce.CEWorkbenchContext appCtx;
+    private final org.ce.ExpMcsContext appCtx;
     private final CECManagementWorkflow cecWorkflow;
     private final WorkbenchContext      context;
     private final Consumer<String>      statusSink;
@@ -54,7 +54,7 @@ public class CECManagementPanel extends JPanel {
     private CECEntry currentEntry         = null;
     private String   currentHamiltonianId = null;
 
-    public CECManagementPanel(org.ce.CEWorkbenchContext appCtx,
+    public CECManagementPanel(org.ce.ExpMcsContext appCtx,
                               WorkbenchContext context,
                               Consumer<String> statusSink,
                               BiConsumer<CECEntry, CECEntry> resultSink,

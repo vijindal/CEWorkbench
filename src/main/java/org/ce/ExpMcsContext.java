@@ -16,7 +16,7 @@ import java.util.function.Consumer;
  * workflows) using a shared {@link Workspace}. Both the GUI and CLI
  * use this context to ensure consistent behavior and API usage.</p>
  */
-public class CEWorkbenchContext {
+public class ExpMcsContext {
 
     private final Workspace workspace;
     private final DataStore.HamiltonianStore hamiltonianStore;
@@ -28,14 +28,14 @@ public class CEWorkbenchContext {
     /**
      * Initializes a new context with the default workspace location.
      */
-    public CEWorkbenchContext() {
+    public ExpMcsContext() {
         this(new Workspace());
     }
 
     /**
      * Initializes a new context with a specific workspace.
      */
-    public CEWorkbenchContext(Workspace workspace) {
+    public ExpMcsContext(Workspace workspace) {
         this.workspace = workspace;
         this.hamiltonianStore = new DataStore.HamiltonianStore(workspace);
         this.cecWorkflow = new CECManagementWorkflow(hamiltonianStore);

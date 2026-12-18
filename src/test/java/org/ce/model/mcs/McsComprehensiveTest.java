@@ -1,6 +1,6 @@
 package org.ce.model.mcs;
 
-import org.ce.CEWorkbenchContext;
+import org.ce.ExpMcsContext;
 import org.ce.calculation.CalculationDescriptor.ModelSpecifications;
 import org.ce.calculation.CalculationDescriptor.Property;
 import org.ce.calculation.Conditions;
@@ -194,7 +194,7 @@ class McsComprehensiveTest {
 
     @Test
     void pureElementAndInvalidInputsHandledCleanly() throws Exception {
-        CEWorkbenchContext ctx = new CEWorkbenchContext();
+        ExpMcsContext ctx = new ExpMcsContext();
         ModelSession session = ctx.getCalculationService().getOrBuildSession(
                 new ModelSpecifications("Nb-Ti", "BCC_A2", "T", EngineConfig.MCS), null);
 
@@ -338,7 +338,7 @@ class McsComprehensiveTest {
 
     @Test
     void calculationServiceRemcTemperatureScanIntegratesThermodynamics() throws Exception {
-        CEWorkbenchContext ctx = new CEWorkbenchContext();
+        ExpMcsContext ctx = new ExpMcsContext();
         ModelSession session = ctx.getCalculationService().getOrBuildSession(
                 new ModelSpecifications("Nb-Ti", "BCC_A2", "T", EngineConfig.MCS), null);
         ConditionsScan scan = new ConditionsScan(

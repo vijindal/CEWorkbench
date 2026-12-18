@@ -18,7 +18,7 @@ import java.util.function.Consumer;
  * column).
  *
  * <p>
- * Log output is routed via the unified {@link org.ce.CEWorkbenchContext#log(String)} API.
+ * Log output is routed via the unified {@link org.ce.ExpMcsContext#log(String)} API.
  * One-line status updates go to {@code statusSink} (displayed in
  * {@link StatusBar}).
  * </p>
@@ -32,7 +32,7 @@ public class DataPreparationPanel extends JPanel {
     private static final Color DIS_HDR = new Color(0xCE9178); // VS Code string orange
     private static final Color SYS_ID_FG = new Color(0x4EC9B0); // teal
 
-    private final org.ce.CEWorkbenchContext appCtx;
+    private final org.ce.ExpMcsContext appCtx;
     private final WorkbenchContext context;
     private final Path inputsDir;
     private final Consumer<String> statusSink;
@@ -57,7 +57,7 @@ public class DataPreparationPanel extends JPanel {
     /** Holds the fully-resolved derivation, or null if resolution failed. */
     private ClusterIdentificationRequest derived;
 
-    public DataPreparationPanel(org.ce.CEWorkbenchContext appCtx,
+    public DataPreparationPanel(org.ce.ExpMcsContext appCtx,
             WorkbenchContext context,
             Consumer<String> statusSink) {
         this.appCtx = appCtx;

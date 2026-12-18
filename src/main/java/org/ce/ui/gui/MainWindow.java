@@ -38,9 +38,9 @@ public class MainWindow extends JFrame {
     private final ActivityBar   activityBar;
     private final ExplorerPanel explorerPanel;
 
-    public MainWindow(org.ce.CEWorkbenchContext appCtx) {
+    public MainWindow(org.ce.ExpMcsContext appCtx) {
 
-        super("CE Thermodynamics Workbench");
+        super("expMCS — Cluster Expansion Monte Carlo");
         applyDarkTheme();
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);

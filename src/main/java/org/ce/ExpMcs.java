@@ -1,6 +1,6 @@
 package org.ce;
 
-import org.ce.CEWorkbenchContext;
+import org.ce.ExpMcsContext;
 import org.ce.ui.gui.MainWindow;
 import javax.swing.*;
 
@@ -12,12 +12,12 @@ import javax.swing.*;
  *
  * <p>For the CLI pipeline demo see {@link org.ce.ui.cli.Main}.</p>
  */
-public class CEWorkbench {
+public class ExpMcs {
 
     public static void main(String[] args) {
 
         // Infrastructure
-        CEWorkbenchContext appCtx = new CEWorkbenchContext();
+        ExpMcsContext appCtx = new ExpMcsContext();
 
         // Launch GUI on EDT
         SwingUtilities.invokeLater(() -> {

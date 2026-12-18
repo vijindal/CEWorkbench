@@ -1,6 +1,6 @@
 package org.ce.ui.cli;
 
-import org.ce.CEWorkbenchContext;
+import org.ce.ExpMcsContext;
 import org.ce.model.ModelSession;
 import org.ce.model.ModelSession.EngineConfig;
 import org.ce.model.storage.Workspace.SystemId;
@@ -65,9 +65,9 @@ public class Main {
         setupLogging();
 
         // Single shared context for all sub-commands
-        CEWorkbenchContext appCtx;
+        ExpMcsContext appCtx;
         try {
-            appCtx = new CEWorkbenchContext();
+            appCtx = new ExpMcsContext();
         } catch (Exception e) {
             System.err.println("Failed to initialise context: " + e.getMessage());
             System.exit(1);
@@ -274,7 +274,7 @@ public class Main {
     // Sub-commands
     // =========================================================================
 
-    private static void viewHamiltonian(CEWorkbenchContext appCtx, String elements, String structure, String model) {
+    private static void viewHamiltonian(ExpMcsContext appCtx, String elements, String structure, String model) {
         SystemId system = new SystemId(elements, structure, model);
         String hamiltonianId = system.hamiltonianId();
 
@@ -304,7 +304,7 @@ public class Main {
     /**
      * Single-point calculation at given temperature and composition.
      */
-    private static void runCalcMin(CEWorkbenchContext appCtx,
+    private static void runCalcMin(ExpMcsContext appCtx,
                                    String elements, String structure, String model,
                                    double temp, Map<String, Double> composition, Property requestedProp,
                                    EngineConfig engine, CalculationService.McsParams mcsParams) {

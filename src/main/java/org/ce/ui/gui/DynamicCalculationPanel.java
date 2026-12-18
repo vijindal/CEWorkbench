@@ -64,7 +64,7 @@ public class DynamicCalculationPanel extends JPanel {
     private final JButton abortButton = new JButton("Abort");
     private SwingWorker<?, ?> activeWorker = null;
 
-    public DynamicCalculationPanel(org.ce.CEWorkbenchContext appCtx,
+    public DynamicCalculationPanel(org.ce.ExpMcsContext appCtx,
                                    WorkbenchContext context,
                                    Consumer<String> statusSink,
                                    Consumer<String> logSink,

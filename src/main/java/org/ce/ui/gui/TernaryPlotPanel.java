@@ -64,7 +64,7 @@ public class TernaryPlotPanel extends JPanel {
 
     private SwingWorker<File, Integer> activeWorker = null;
 
-    public TernaryPlotPanel(org.ce.CEWorkbenchContext appCtx, WorkbenchContext context,
+    public TernaryPlotPanel(org.ce.ExpMcsContext appCtx, WorkbenchContext context,
                              Consumer<String> statusSink, Consumer<String> logSink,
                              Consumer<BufferedImage> plotSink, Consumer<String> plotErrorSink) {
         this.context       = context;

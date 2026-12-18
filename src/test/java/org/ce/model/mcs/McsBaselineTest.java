@@ -1,6 +1,6 @@
 package org.ce.model.mcs;
 
-import org.ce.CEWorkbenchContext;
+import org.ce.ExpMcsContext;
 import org.ce.calculation.CalculationDescriptor.Property;
 import org.ce.calculation.Conditions;
 import org.ce.calculation.ConditionsScan;
@@ -103,7 +103,7 @@ class McsBaselineTest {
 
     @Test
     void calculationServiceEndToEndMcs() throws Exception {
-        CEWorkbenchContext ctx = new CEWorkbenchContext();
+        ExpMcsContext ctx = new ExpMcsContext();
         ModelSession session = ctx.getCalculationService().getOrBuildSession(
                 new org.ce.calculation.CalculationDescriptor.ModelSpecifications(
                         "Nb-Ti", "BCC_A2", "T", EngineConfig.MCS),
@@ -128,7 +128,7 @@ class McsBaselineTest {
 
     @Test
     void deterministicSeedProducesIdenticalResults() throws Exception {
-        CEWorkbenchContext ctx = new CEWorkbenchContext();
+        ExpMcsContext ctx = new ExpMcsContext();
         ModelSession session = ctx.getCalculationService().getOrBuildSession(
                 new org.ce.calculation.CalculationDescriptor.ModelSpecifications(
                         "Nb-Ti", "BCC_A2", "T", EngineConfig.MCS),
@@ -233,7 +233,7 @@ class McsBaselineTest {
 
     @Test
     void temperatureScanComputesThermodynamicIntegrationAndWarmStarts() throws Exception {
-        CEWorkbenchContext ctx = new CEWorkbenchContext();
+        ExpMcsContext ctx = new ExpMcsContext();
         ModelSession session = ctx.getCalculationService().getOrBuildSession(
                 new org.ce.calculation.CalculationDescriptor.ModelSpecifications(
                         "Nb-Ti", "BCC_A2", "T", EngineConfig.MCS),
@@ -260,7 +260,7 @@ class McsBaselineTest {
 
     @Test
     void pairSroPopulatedInDefaultWorkflow() throws Exception {
-        CEWorkbenchContext ctx = new CEWorkbenchContext();
+        ExpMcsContext ctx = new ExpMcsContext();
         ModelSession session = ctx.getCalculationService().getOrBuildSession(
                 new org.ce.calculation.CalculationDescriptor.ModelSpecifications(
                         "Nb-Ti", "BCC_A2", "T", EngineConfig.MCS),

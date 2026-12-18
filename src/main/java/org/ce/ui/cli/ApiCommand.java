@@ -6,7 +6,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
-import org.ce.CEWorkbenchContext;
+import org.ce.ExpMcsContext;
 import org.ce.calculation.CalculationDescriptor.ModelSpecifications;
 import org.ce.calculation.CalculationDescriptor.Property;
 import org.ce.calculation.CalculationDescriptor.Registry;
@@ -59,7 +59,7 @@ public final class ApiCommand {
     private ApiCommand() {}
 
     /** Runs the api subcommand. Returns the process exit code. */
-    public static int run(CEWorkbenchContext appCtx, InputStream stdin) {
+    public static int run(ExpMcsContext appCtx, InputStream stdin) {
         return run(appCtx, stdin, false);
     }
 
@@ -73,7 +73,7 @@ public final class ApiCommand {
      *        who runs {@code api} with nothing piped in still discovers the
      *        request shape without needing to find API.md first.
      */
-    public static int run(CEWorkbenchContext appCtx, InputStream stdin, boolean helpRequested) {
+    public static int run(ExpMcsContext appCtx, InputStream stdin, boolean helpRequested) {
         // Physics and pipeline code writes progress directly to System.out (e.g.
         // "[Stage 3b] Testing..."). That would corrupt the JSON payload, so stdout is
         // redirected to stderr for the duration and the response is written to the
@@ -226,7 +226,7 @@ public final class ApiCommand {
     // calculate
     // =========================================================================
 
-    private static ObjectNode handleCalculate(CEWorkbenchContext appCtx, JsonNode req) throws Exception {
+    private static ObjectNode handleCalculate(ExpMcsContext appCtx, JsonNode req) throws Exception {
         SystemSpec sys = SystemSpec.parse(req.get("system"));
 
         // ── Property ──────────────────────────────────────────────────────────

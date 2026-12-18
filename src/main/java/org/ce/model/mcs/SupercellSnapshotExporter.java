@@ -49,7 +49,7 @@ public final class SupercellSnapshotExporter {
         for (int i = 0; i < N; i++) bySpecies[config.getOccupation(i)].add(i);
 
         StringBuilder sb = new StringBuilder();
-        sb.append("CEWorkbench MCS Snapshot\n");
+        sb.append("expMCS Snapshot\n");
         sb.append("1.0\n");
         sb.append(String.format(Locale.US, "  %12.6f  0.000000  0.000000\n", box));
         sb.append(String.format(Locale.US, "  0.000000  %12.6f  0.000000\n", box));
